@@ -1,4 +1,4 @@
-# Build Capture 1.4.0-alpha.1
+# Build Capture 1.4.0-alpha.2
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5-62B47A?style=flat-square)
 ![Forge](https://img.shields.io/badge/Forge-36.2.42%2B-orange?style=flat-square)
@@ -11,9 +11,17 @@ Save a Minecraft build as a vanilla `.nbt` structure, take it to another world a
 
 **[Quick start](#quick-start) · [Library and palette](#in-game-browser) · [Live blueprints](#live-blueprints) · [Commands](#commands) · [Build from source](#building-from-source)**
 
-## In development: mirrored builds
+## In development: snap and mirror
 
-Building a second wing of a house? Select the first wing in the library and start **Place** or **Blueprint**. Press `M` to reverse the build's X coordinates, again to reverse Z instead, and once more to turn mirroring off. `R` rotates the result. The corner of the preview stays in place.
+Line up a bridge with a riverbank or attach a balcony to a wall. Start **Place** or **Blueprint**, aim at a block face and press `G`. The preview snaps against that face, with an amber outline marking the contact point. Press `H` to try a corner instead of the center. `R` rotates the build around the marked point.
+
+Building a second wing of a house? Press `M` to reverse the build's X coordinates, again to reverse Z instead, and once more to turn mirroring off. The preview panel shows the rotation, mirror axis, size and coordinates before you confirm.
+
+<p align="center">
+  <img src="screenshots/12-snap-bridge.jpg" width="49%" alt="Stone bridge preview snapped to the riverbank with an amber corner anchor and Skip air enabled">
+  <img src="screenshots/13-mirrored-blueprint.jpg" width="49%" alt="Watermill blueprint mirrored along X and aligned by its bottom center before pinning">
+</p>
+<p align="center"><em>The bridge uses a corner anchor. The mirrored watermill uses the center of its base.</em></p>
 
 You can also run `/capture place house/wing 90 mirrorx noair`. This mirrors the original along X, rotates it 90° clockwise, and leaves the terrain in the gaps. Mirroring works with the palette and placement undo. A pinned blueprint keeps its mirrored layout when you return.
 
@@ -48,7 +56,7 @@ You can also run `/capture place house/wing 90 mirrorx noair`. This mirrors the 
 
 1. Install Forge 1.16.5.
 2. [Build this development version from source](#building-from-source). For published builds, see [GitHub Releases](https://github.com/Tunwell1/buildcapture/releases) or [CurseForge](https://www.curseforge.com/minecraft/mc-mods/build-capture/files).
-3. Put `buildcapture-1.4.0-alpha.1+mc1.16.5+forge.jar` in the `mods` folder of your singleplayer installation or server. Install it on multiplayer clients too for the visual tools.
+3. Put `buildcapture-1.4.0-alpha.2+mc1.16.5+forge.jar` in the `mods` folder of your singleplayer installation or server. Install it on multiplayer clients too for the visual tools.
 4. Start the game. `/capture` needs operator (permission level 2).
 
 **Upgrading from 1.3.0?** This alpha uses network protocol **10**. Update the server and all clients running Build Capture together. Players without the client mod can still join.
@@ -59,7 +67,7 @@ You can also run `/capture place house/wing 90 mirrorx noair`. This mirrors the 
 2. Aim at the opposite corner and run `/capture pos2`.
 3. Run `/capture save castle/tower`. Use lowercase letters, digits, `_`, `-`, `.` and `/` in the name.
 4. Press `C`, select `castle/tower` and optionally open **Palette** to change materials.
-5. Choose **Place** for a paste or **Blueprint** for a guide. Move with the arrow keys, mirror with `M`, rotate with `R` and right-click to confirm.
+5. Choose **Place** for a paste or **Blueprint** for a guide. Aim at a block and press `G` to snap, adjust with the arrow keys, mirror with `M`, rotate with `R` and right-click to confirm.
 
 ## Commands
 
@@ -96,14 +104,17 @@ Everything can be rebound under **Controls → "Build Capture"**.
 | `]` | Set corner 2. |
 | `Enter` | Save the selection. A small dialog asks for the name, pre-filled with a timestamp: Enter confirms, Esc cancels. |
 | `C` | Open the structure browser. |
+| `G` | Snap the preview to any block face up to 64 blocks away. |
+| `H` | After snapping, cycle through the center and distinct corners of the contact face. |
+| `J` | Switch between **Include air** and **Skip air** during a paste preview. |
 | `M` | Cycle the placement or blueprint preview through X mirror, Z mirror and off. |
 | `B` | Open materials and layer controls for a pinned blueprint. |
-| `Home` | Resume automatic layer selection in a pinned blueprint. |
+| `Home` | Bring the preview back in front of you. After pinning a guide, resume automatic layers. |
 | `Left Alt` (hold) | Edit the selection — see [Editing the box](#editing-the-box). |
 
 The corner/save keys run exactly the same server code as the commands, so the checks and messages are identical and the chat window is never needed.
 
-While a placement preview is active the same Controls category holds its own bindings: `R` turns the ghost, the arrow keys move it a block, `Page Up` / `Page Down` move it vertically, the face-edit key turns it with the wheel, and a separate *Wheel changes height* key (`V`) moves it up or down. A plain scroll moves the build five blocks. Minecraft cannot bind the wheel itself, so only the keys held with it are bound; the rest can take combinations such as `Ctrl+R`. The on-screen hint prints whatever you have bound.
+While a placement preview is active the same Controls category holds its own bindings: `R` turns the ghost, the arrow keys move it a block, `Page Up` / `Page Down` move it vertically, the face-edit key turns it with the wheel, and a separate *Wheel changes height* key (`V`) moves it up or down. A plain scroll moves the build five blocks. Minecraft cannot bind the wheel itself, so only the keys held with it are bound; the rest can take combinations such as `Ctrl+R`. The preview panel shows your key bindings.
 
 ## Editing the box
 
@@ -174,7 +185,9 @@ Uploading is capped by `capture.importMaxMb`. The server validates library chang
 
 ## Preview and placement
 
-**Place** starts a placement preview instead of dropping the build at once. The structure is drawn as translucent block models inside a footprint box at the target spot: green when it fits, red when it would leave the build height. Only the nearest surface is drawn, so the world behind stays visible. Structures over 150,000 blocks fall back to the box alone.
+**Place** starts a placement preview instead of dropping the build at once. The structure is drawn as translucent block models inside a green footprint box. A red box means the preview is outside the build height or the paste origin is more than 256 blocks from you. You can adjust it and try again. Structures over 150,000 blocks fall back to the box alone.
+
+**Snapping.** Aim at the top, side or underside of a block and press `G`. The preview box sits flush against the face. The panel now shows the amber cell's coordinates instead of the minimum corner. `H` changes which part of the preview touches that cell. For even lengths, the center uses the lower of the two middle coordinates. Arrow keys move the contact point with the build. `Home` clears the snap and restores the starting position relative to you, keeping rotation, mirror, palette and air settings.
 
 Scroll to move it five blocks, press `M` to mirror it or `R` to rotate it, use the arrow keys to move one block, and `Page Up` / `Page Down` to adjust height. Hold `Left Alt` while scrolling to rotate, or `V` while scrolling to change height. Right-click (or Enter) places it; middle-click or Escape cancels — nothing is written until you confirm.
 

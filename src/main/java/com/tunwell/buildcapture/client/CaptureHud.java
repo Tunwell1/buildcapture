@@ -55,10 +55,7 @@ public final class CaptureHud {
             return;
         }
         if (PlacementPreview.active()) {
-            if (PlacementPreview.blueprint()) {
-                draw(event.getMatrixStack(), minecraft, java.util.Collections.singletonList(new Line(
-                        new TranslationTextComponent("buildcapture.plan.pin", key(CaptureKeys.SAVE)), 0x5DE8FF)));
-            }
+            PreviewHud.draw(event.getMatrixStack(), minecraft);
             return;
         }
         if (!CaptureKeys.FACE_EDIT.isDown()) {
@@ -124,7 +121,7 @@ public final class CaptureHud {
     }
 
     private static ITextComponent key(KeyBinding binding) {
-        return binding.getTranslatedKeyMessage();
+        return CaptureKeys.label(binding);
     }
 
     private static void draw(MatrixStack matrixStack, Minecraft minecraft, List<Line> lines) {

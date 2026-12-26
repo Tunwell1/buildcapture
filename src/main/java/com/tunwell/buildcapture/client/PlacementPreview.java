@@ -2,7 +2,9 @@ package com.tunwell.buildcapture.client;
 
 import com.tunwell.buildcapture.capture.MaterialPalette;
 import com.tunwell.buildcapture.capture.PlacementTransform;
+import com.tunwell.buildcapture.capture.StructureActions;
 import com.tunwell.buildcapture.capture.StructureCatalog;
+import com.tunwell.buildcapture.core.FaceAnchor;
 import com.tunwell.buildcapture.network.ModNetwork;
 import com.tunwell.buildcapture.network.PreviewRequestPacket;
 import com.tunwell.buildcapture.network.StructureActionPacket;
@@ -12,6 +14,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Direction;
 import net.minecraft.util.Mirror;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.BlockRayTraceResult;
+import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.text.TranslationTextComponent;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -39,6 +43,8 @@ public final class PlacementPreview {
     private static int sizeY;
     private static int sizeZ;
     private static PlacementTransform transform = PlacementTransform.IDENTITY;
+    @Nullable private static Direction snappedFace;
+    private static FaceAnchor anchor = FaceAnchor.CENTER;
     private static boolean skipAir;
     private static boolean blueprint;
     private static Map<Block, Block> changes = Collections.emptyMap();
@@ -60,8 +66,54 @@ public final class PlacementPreview {
         return origin;
     }
 
-    public static int rotationSteps() {
-        return transform.steps;
+    static PlacementTransform transform() {
+        return transform;
+    }
+
+    static boolean skipAir() {
+        return skipAir;
+    }
+
+    static void toggleAir() {
+        if (active() && !blueprint) skipAir = !skipAir;
+    }
+
+    @Nullable
+    static FaceAnchor anchor() {
+        return snappedFace == null ? null : anchor;
+    }
+
+    private static BlockPos anchorOffset() {
+        if (snappedFace == null) return BlockPos.ZERO;
+        int[] offset = anchor.offset(size(), snappedFace.getAxis().ordinal(), snappedFace.getAxisDirection().getStep());
+        return new BlockPos(offset[0], offset[1], offset[2]);
+    }
+
+    /** Preserve this world cell when the rotated footprint or contact point changes. */
+    @Nullable
+    static BlockPos contact() {
+        return origin == null ? null : origin.offset(anchorOffset());
+    }
+
+    static void snap() {
+        Minecraft mc = Minecraft.getInstance();
+        if (!active() || mc.player == null) return;
+        RayTraceResult hit = mc.player.pick(64.0D, 1.0F, false);
+        if (hit.getType() != RayTraceResult.Type.BLOCK) {
+            mc.player.displayClientMessage(new TranslationTextComponent("buildcapture.preview.aim"), true);
+            return;
+        }
+        BlockRayTraceResult block = (BlockRayTraceResult) hit;
+        snappedFace = block.getDirection();
+        anchor = FaceAnchor.CENTER;
+        origin = block.getBlockPos().relative(snappedFace).subtract(anchorOffset());
+    }
+
+    static void cycleAnchor() {
+        if (snappedFace == null || !active()) return;
+        BlockPos fixed = contact();
+        anchor = anchor.next(size(), snappedFace.getAxis().ordinal(), snappedFace.getAxisDirection().getStep());
+        origin = fixed.subtract(anchorOffset());
     }
 
     /** Block list from the server, or {@code null} while loading or when it is too large. */
@@ -98,12 +150,11 @@ public final class PlacementPreview {
         skipAir = ignoreAir;
         blueprint = plan;
         changes = new HashMap<>(replacements);
-        origin = defaultOrigin(minecraft);
-        clamp();
+        reset();
         ModNetwork.CHANNEL.sendToServer(new PreviewRequestPacket(id));
     }
 
-    /** One block in front of the player, sitting on the block they stand on. */
+    /** Two blocks in front of the player, at the level of the ground. */
     private static BlockPos defaultOrigin(Minecraft minecraft) {
         if (minecraft.player == null) {
             return BlockPos.ZERO;
@@ -114,9 +165,11 @@ public final class PlacementPreview {
 
     public static void reset() {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null) {
+        if (id == null || minecraft.player == null) {
             return;
         }
+        snappedFace = null;
+        anchor = FaceAnchor.CENTER;
         origin = defaultOrigin(minecraft);
         clamp();
     }
@@ -126,7 +179,7 @@ public final class PlacementPreview {
             return;
         }
         origin = origin.offset(dx, dy, dz);
-        clamp();
+        if (dy != 0) clamp();
     }
 
     /** Moves along the player's horizontal facing. */
@@ -171,29 +224,23 @@ public final class PlacementPreview {
     }
 
     private static void applyTransform(PlacementTransform next) {
+        BlockPos fixed = contact();
         transform = next;
+        origin = fixed.subtract(anchorOffset());
         if (ghost != null) ghost.rebuild(transform);
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null) {
-            return;
-        }
-        minecraft.player.displayClientMessage(new TranslationTextComponent(
-                "buildcapture.preview.rotation", transform.steps * 90, transform.mirrorAxis()), true);
     }
 
     public static void confirm() {
         if (!active() || id == null || origin == null) {
             return;
         }
-        if (!changes.isEmpty() && ghost == null) {
+        // Keep an invalid preview editable, rather than losing it on a rejected paste.
+        if (outsideWorld() || tooFar()) return;
+        if ((blueprint || !changes.isEmpty()) && ghost == null) {
             planMessage("loading");
             return;
         }
         if (blueprint) {
-            if (ghost == null || outsideWorld()) {
-                planMessage(ghost == null ? "loading" : "height");
-                return;
-            }
             LiveBlueprint.pin(ghost, origin);
             stop();
             return;
@@ -208,6 +255,7 @@ public final class PlacementPreview {
         origin = null;
         ghost = null;
         transform = PlacementTransform.IDENTITY;
+        snappedFace = null;
         skipAir = false;
         blueprint = false;
         changes = Collections.emptyMap();
@@ -228,10 +276,12 @@ public final class PlacementPreview {
         if (id == null || !id.equals(ghostId)) {
             return;
         }
+        BlockPos fixed = contact();
         PlacementPreview.sizeX = sizeX;
         PlacementPreview.sizeY = sizeY;
         PlacementPreview.sizeZ = sizeZ;
-        clamp();
+        if (snappedFace != null) origin = fixed.subtract(anchorOffset());
+        else clamp();
         if ((blueprint || !changes.isEmpty()) && (limited || positions.length == 0 || palette.length == 0
                 || positions.length != indexes.length)) {
             planMessage(limited ? "large" : "empty");
@@ -278,7 +328,13 @@ public final class PlacementPreview {
             return false;
         }
         int height = buildHeight();
-        return origin.getY() < 0 || origin.getY() + size()[1] > height;
+        return origin.getY() < 0 || (long) origin.getY() + sizeY > height;
+    }
+
+    static boolean tooFar() {
+        Minecraft mc = Minecraft.getInstance();
+        return !blueprint && origin != null && mc.player != null && mc.player.blockPosition().distSqr(origin)
+                > StructureActions.MAX_PLACE_DISTANCE * StructureActions.MAX_PLACE_DISTANCE;
     }
 
     private static void clamp() {
@@ -286,7 +342,7 @@ public final class PlacementPreview {
             return;
         }
         int height = buildHeight();
-        int top = height - size()[1];
+        int top = height - sizeY;
         int y = Math.max(0, Math.min(origin.getY(), Math.max(0, top)));
         origin = new BlockPos(origin.getX(), y, origin.getZ());
     }

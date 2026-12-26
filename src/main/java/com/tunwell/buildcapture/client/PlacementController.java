@@ -114,6 +114,9 @@ public final class PlacementController {
         // queued inside the chat cannot fire after it closes.
         boolean rotate = CaptureKeys.PREVIEW_ROTATE.consumeClick();
         boolean mirror = CaptureKeys.PREVIEW_MIRROR.consumeClick();
+        boolean snap = CaptureKeys.PREVIEW_SNAP.consumeClick();
+        boolean anchor = CaptureKeys.PREVIEW_ANCHOR.consumeClick();
+        boolean air = CaptureKeys.PREVIEW_AIR.consumeClick();
         boolean forward = CaptureKeys.PREVIEW_FORWARD.consumeClick();
         boolean back = CaptureKeys.PREVIEW_BACK.consumeClick();
         boolean left = CaptureKeys.PREVIEW_LEFT.consumeClick();
@@ -138,6 +141,10 @@ public final class PlacementController {
         // KeyInputEvent is a notification, not a cancelable event. The binding
         // clicks above have already been consumed.
         int step = Screen.hasShiftDown() ? 5 : 1;
+        if (auto) PlacementPreview.reset();
+        if (snap) PlacementPreview.snap();
+        if (anchor) PlacementPreview.cycleAnchor();
+        if (air) PlacementPreview.toggleAir();
         if (rotate) {
             PlacementPreview.rotate();
         }
@@ -167,6 +174,9 @@ public final class PlacementController {
     private static void drainActionKeys() {
         drain(CaptureKeys.PREVIEW_ROTATE);
         drain(CaptureKeys.PREVIEW_MIRROR);
+        drain(CaptureKeys.PREVIEW_SNAP);
+        drain(CaptureKeys.PREVIEW_ANCHOR);
+        drain(CaptureKeys.PREVIEW_AIR);
         drain(CaptureKeys.PREVIEW_FORWARD);
         drain(CaptureKeys.PREVIEW_BACK);
         drain(CaptureKeys.PREVIEW_LEFT);

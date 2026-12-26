@@ -1,0 +1,78 @@
+package com.tunwell.buildcapture.client;
+
+import com.mojang.blaze3d.matrix.MatrixStack;
+import com.tunwell.buildcapture.BuildCapture;
+import com.tunwell.buildcapture.capture.PlacementTransform;
+import com.tunwell.buildcapture.core.FaceAnchor;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.AbstractGui;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.text.TranslationTextComponent;
+
+/** Coordinates refer to the amber contact cell when snapped, otherwise the minimum corner. */
+final class PreviewHud {
+    private static final String PREFIX = BuildCapture.MOD_ID + ":";
+    private static final int WHITE = 0xFFFFFFFF;
+    private static final int MUTED = 0xFFB7CDDB;
+    private static final int GOLD = 0xFFFFCC56;
+    private static final int ERROR = 0xFFFF756F;
+
+    private PreviewHud() { }
+
+    static void draw(MatrixStack stack, Minecraft mc) {
+        String id = PlacementPreview.id();
+        BlockPos pos = PlacementPreview.contact();
+        if (id == null || pos == null) return;
+        boolean plan = PlacementPreview.blueprint();
+        boolean height = PlacementPreview.outsideWorld();
+        boolean invalid = height || PlacementPreview.tooFar();
+        int accent = invalid ? ERROR : plan ? 0xFF5DE8FF : 0xFF6BF5B0;
+        int right = Math.min(226, mc.getWindow().getGuiScaledWidth() - 14);
+        AbstractGui.fill(stack, 7, 7, right + 7, 101, 0xE5111D29);
+        AbstractGui.fill(stack, 7, 7, 9, 101, accent);
+        AbstractGui.fill(stack, 15, 81, right, 82, 0xFF344D60);
+
+        FontRenderer font = mc.font;
+        int[] size = PlacementPreview.size();
+        String dimensions = size[0] + "×" + size[1] + "×" + size[2];
+        row(stack, font, right, 14, id.startsWith(PREFIX) ? id.substring(PREFIX.length()) : id,
+                accent, dimensions, WHITE);
+        FaceAnchor anchor = PlacementPreview.anchor();
+        String point = anchor == null ? text("origin") : anchor == FaceAnchor.CENTER
+                ? text("center") : text("corner", anchor.ordinal());
+        row(stack, font, right, 27, "X " + pos.getX() + "   Y " + pos.getY() + "   Z " + pos.getZ(),
+                WHITE, point, anchor == null ? MUTED : GOLD);
+        PlacementTransform transform = PlacementPreview.transform();
+        String air = plan ? text("guide") : key(CaptureKeys.PREVIEW_AIR) + " " + new TranslationTextComponent(
+                PlacementPreview.skipAir() ? "buildcapture.capture.gui.skip_air" : "buildcapture.capture.gui.include_air").getString();
+        row(stack, font, right, 41, key(CaptureKeys.PREVIEW_ROTATE) + " " + transform.steps * 90 + "°   "
+                + key(CaptureKeys.PREVIEW_MIRROR) + " " + text("mirror", transform.mirrorAxis()), WHITE, air, accent);
+        row(stack, font, right, 55, key(CaptureKeys.PREVIEW_SNAP) + " " + text("snap"), MUTED,
+                key(CaptureKeys.PREVIEW_ANCHOR) + " " + text("anchor"), anchor == null ? 0xFF778997 : GOLD);
+        row(stack, font, right, 68, text("wheel", key(CaptureKeys.WHEEL_VERTICAL)), MUTED,
+                key(CaptureKeys.AUTO_LAYER) + " " + text("reset"), MUTED);
+        String action = invalid ? text(height ? "height" : "distance")
+                : text(plan ? "pin" : "place", CaptureKeys.label(CaptureKeys.SAVE));
+        row(stack, font, right, 87, action, accent, text("cancel"), MUTED);
+    }
+
+    private static void row(MatrixStack stack, FontRenderer font, int right, int y,
+                            String left, int color, String value, int valueColor) {
+        int width = right - 15;
+        if (font.width(value) > width / 2) value = font.plainSubstrByWidth(value, width / 2 - 6) + "…";
+        int x = right - font.width(value);
+        if (font.width(left) > x - 21) left = font.plainSubstrByWidth(left, x - 27) + "…";
+        font.drawShadow(stack, left, 15, y, color);
+        font.drawShadow(stack, value, x, y, valueColor);
+    }
+
+    private static String text(String key, Object... args) {
+        return new TranslationTextComponent("buildcapture.preview." + key, args).getString();
+    }
+
+    private static String key(KeyBinding binding) {
+        return "[" + CaptureKeys.label(binding).getString() + "]";
+    }
+}

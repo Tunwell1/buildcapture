@@ -356,13 +356,6 @@ public final class CaptureScreen extends Screen {
         }
         PlacementPreview.start(entry, rotationSteps, skipAir, blueprint, changes);
         onClose();
-        if (this.minecraft != null && this.minecraft.player != null) {
-            this.minecraft.player.displayClientMessage(new TranslationTextComponent(
-                    blueprint ? "buildcapture.plan.hint" : "buildcapture.capture.preview_hint", entry.id().toString(),
-                    CaptureKeys.FACE_EDIT.getTranslatedKeyMessage(),
-                    CaptureKeys.WHEEL_VERTICAL.getTranslatedKeyMessage(),
-                    CaptureKeys.PREVIEW_MIRROR.getTranslatedKeyMessage()), false);
-        }
     }
 
     private void deleteSelected() {

@@ -231,7 +231,7 @@ public final class BlueprintScreen extends Screen {
             int unknown = plan.progress.total(State.UNKNOWN);
             mc.font.drawShadow(stack, unknown > 0 ? text("unknown", unknown) : text("layer_done"), 15, 52, MINT);
         }
-        String keys = text("controls", CaptureKeys.BLUEPRINT.getTranslatedKeyMessage()).getString();
+        String keys = text("controls", CaptureKeys.label(CaptureKeys.BLUEPRINT)).getString();
         mc.font.drawShadow(stack, keys, 15, 74, MUTED);
         if (wrong + turn > 0) {
             String errors = text("errors", wrong + turn).getString();

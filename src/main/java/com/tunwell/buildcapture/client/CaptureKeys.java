@@ -4,6 +4,8 @@ import com.tunwell.buildcapture.BuildCapture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.client.util.InputMappings;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.StringTextComponent;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -49,6 +51,12 @@ public final class CaptureKeys {
             "key.buildcapture.preview_rotate", GLFW.GLFW_KEY_R, CATEGORY);
     public static final KeyBinding PREVIEW_MIRROR = new KeyBinding(
             "key.buildcapture.preview_mirror", GLFW.GLFW_KEY_M, CATEGORY);
+    public static final KeyBinding PREVIEW_SNAP = new KeyBinding(
+            "key.buildcapture.preview_snap", GLFW.GLFW_KEY_G, CATEGORY);
+    public static final KeyBinding PREVIEW_ANCHOR = new KeyBinding(
+            "key.buildcapture.preview_anchor", GLFW.GLFW_KEY_H, CATEGORY);
+    public static final KeyBinding PREVIEW_AIR = new KeyBinding(
+            "key.buildcapture.preview_air", GLFW.GLFW_KEY_J, CATEGORY);
     public static final KeyBinding PREVIEW_FORWARD = new KeyBinding(
             "key.buildcapture.preview_forward", GLFW.GLFW_KEY_UP, CATEGORY);
     public static final KeyBinding PREVIEW_BACK = new KeyBinding(
@@ -75,6 +83,21 @@ public final class CaptureKeys {
     private CaptureKeys() {
     }
 
+    /** GLFW may name a letter in the active input language (e.g. П for G).
+     * Keep Latin layouts such as AZERTY, and fall back to the physical letter
+     * on non-Latin layouts. Forge still formats any bound modifier. */
+    static ITextComponent label(KeyBinding binding) {
+        InputMappings.Input input = binding.getKey();
+        int code = input.getValue();
+        if (input.getType() != InputMappings.Type.KEYSYM || code < GLFW.GLFW_KEY_A || code > GLFW.GLFW_KEY_Z) {
+            return binding.getTranslatedKeyMessage();
+        }
+        String name = input.getDisplayName().getString();
+        char local = name.length() == 1 ? Character.toUpperCase(name.charAt(0)) : 0;
+        char letter = local >= 'A' && local <= 'Z' ? local : (char) code;
+        return binding.getKeyModifier().getCombinedName(input, () -> new StringTextComponent(String.valueOf(letter)));
+    }
+
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
@@ -85,6 +108,9 @@ public final class CaptureKeys {
             ClientRegistry.registerKeyBinding(SAVE);
             ClientRegistry.registerKeyBinding(PREVIEW_ROTATE);
             ClientRegistry.registerKeyBinding(PREVIEW_MIRROR);
+            ClientRegistry.registerKeyBinding(PREVIEW_SNAP);
+            ClientRegistry.registerKeyBinding(PREVIEW_ANCHOR);
+            ClientRegistry.registerKeyBinding(PREVIEW_AIR);
             ClientRegistry.registerKeyBinding(PREVIEW_FORWARD);
             ClientRegistry.registerKeyBinding(PREVIEW_BACK);
             ClientRegistry.registerKeyBinding(PREVIEW_LEFT);

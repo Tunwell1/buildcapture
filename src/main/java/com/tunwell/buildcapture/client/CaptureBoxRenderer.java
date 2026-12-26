@@ -183,7 +183,7 @@ public final class CaptureBoxRenderer {
         BlockPos min = origin;
         BlockPos max = origin.offset(size[0] - 1, size[1] - 1, size[2] - 1);
 
-        boolean outside = PlacementPreview.outsideWorld();
+        boolean outside = PlacementPreview.outsideWorld() || PlacementPreview.tooFar();
         boolean plan = PlacementPreview.blueprint();
         float red = outside ? 1.0F : plan ? 0.19F : 0.35F;
         float green = outside ? 0.35F : plan ? 0.82F : 0.95F;
@@ -201,6 +201,16 @@ public final class CaptureBoxRenderer {
         buffer.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
         drawBox(matrixStack, buffer, min, max, red, green, blue);
         tessellator.end();
+        if (PlacementPreview.anchor() != null && !Minecraft.getInstance().options.hideGui) {
+            BlockPos contact = PlacementPreview.contact();
+            buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+            drawFaces(matrixStack, buffer, contact, contact, 1.0F, 0.65F, 0.10F, 0.22F);
+            tessellator.end();
+            RenderSystem.lineWidth(2.5F);
+            buffer.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
+            drawBox(matrixStack, buffer, contact, contact, 1.0F, 0.80F, 0.25F);
+            tessellator.end();
+        }
         RenderSystem.lineWidth(1.0F);
     }
 

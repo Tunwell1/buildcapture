@@ -1,6 +1,17 @@
 Build Capture changelog
 =======================
 
+1.4.0-alpha.2
+-------------
+
+- Snap a paste or blueprint preview against any targeted block face with G.
+  H cycles the center and corners. Rotations keep the amber contact cell fixed.
+- A preview panel shows the size, coordinates, rotation, mirror and controls.
+  Press J to toggle air during a paste preview, or Home to bring it back.
+- HUD letter hints stay readable when switching to a non-Latin keyboard layout.
+- Out-of-height and distant pastes stay editable instead of losing the preview.
+- Network protocol 10, unchanged from alpha.1.
+
 1.4.0-alpha.1
 -------------
 

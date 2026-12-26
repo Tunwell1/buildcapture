@@ -44,7 +44,7 @@ import java.util.concurrent.Executors;
  * command layer reuse the same checks.
  */
 public final class StructureActions {
-    private static final double MAX_PLACE_DISTANCE = 256.0D;
+    public static final double MAX_PLACE_DISTANCE = 256.0D;
 
     /**
      * The block list is sent in a single packet, and the protocol rejects
