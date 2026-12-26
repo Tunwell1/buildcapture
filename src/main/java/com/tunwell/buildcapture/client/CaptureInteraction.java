@@ -171,10 +171,7 @@ public final class CaptureInteraction {
             case GLFW.GLFW_KEY_PAGE_DOWN:
                 BoxEdit.translate(1, -step);
                 break;
-            default:
-                return;
         }
-        event.setCanceled(true);
     }
 
     private static void requestCorner(int corner) {

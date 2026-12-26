@@ -134,38 +134,29 @@ public final class PlacementController {
         if (!PlacementPreview.active() || minecraft.screen != null) {
             return;
         }
-        boolean acted = false;
+        // KeyInputEvent is a notification, not a cancelable event. The binding
+        // clicks above have already been consumed.
         int step = Screen.hasShiftDown() ? 5 : 1;
         if (rotate) {
             PlacementPreview.rotate();
-            acted = true;
         }
         if (forward) {
             PlacementPreview.moveForward(step);
-            acted = true;
         }
         if (back) {
             PlacementPreview.moveForward(-step);
-            acted = true;
         }
         if (left) {
             PlacementPreview.moveSideways(-step);
-            acted = true;
         }
         if (right) {
             PlacementPreview.moveSideways(step);
-            acted = true;
         }
         if (up) {
             PlacementPreview.move(0, step, 0);
-            acted = true;
         }
         if (down) {
             PlacementPreview.move(0, -step, 0);
-            acted = true;
-        }
-        if (acted) {
-            event.setCanceled(true);
         }
     }
 

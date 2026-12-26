@@ -9,6 +9,8 @@ Build Capture changelog
   Rotations and block properties are preserved. Saved templates stay intact.
 - Pinned blueprints resume per player and dimension, including material
   choices and manual layers. Progress is recalculated from loaded chunks.
+- Fixed a crash when rotating or moving a preview or nudging a selection
+  with the keyboard.
 - Network protocol 9: update both the server and clients using the mod.
 
 1.2.0
