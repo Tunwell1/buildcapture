@@ -32,6 +32,8 @@ public final class PlacementPreview {
     private static int sizeY;
     private static int sizeZ;
     private static int rotationSteps;
+    private static boolean skipAir;
+    private static boolean blueprint;
 
     private PlacementPreview() {
     }
@@ -68,7 +70,11 @@ public final class PlacementPreview {
         return new int[]{sizeZ, sizeY, sizeX};
     }
 
-    public static void start(StructureCatalog.Entry entry, int rotation) {
+    public static boolean blueprint() {
+        return blueprint;
+    }
+
+    public static void start(StructureCatalog.Entry entry, int rotation, boolean ignoreAir, boolean plan) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) {
             return;
@@ -80,6 +86,8 @@ public final class PlacementPreview {
         sizeY = Math.max(1, size.getY());
         sizeZ = Math.max(1, size.getZ());
         rotationSteps = Math.floorMod(rotation, 4);
+        skipAir = ignoreAir;
+        blueprint = plan;
         origin = defaultOrigin(minecraft);
         clamp();
         ModNetwork.CHANNEL.sendToServer(new PreviewRequestPacket(id));
@@ -167,8 +175,17 @@ public final class PlacementPreview {
         if (!active() || id == null || origin == null) {
             return;
         }
+        if (blueprint) {
+            if (ghost == null || outsideWorld()) {
+                planMessage(ghost == null ? "loading" : "height");
+                return;
+            }
+            LiveBlueprint.pin(ghost, origin);
+            stop();
+            return;
+        }
         ModNetwork.CHANNEL.sendToServer(
-                StructureActionPacket.place(id, rotationSteps, origin));
+                StructureActionPacket.place(id, rotationSteps, origin, skipAir));
         stop();
     }
 
@@ -177,6 +194,8 @@ public final class PlacementPreview {
         origin = null;
         ghost = null;
         rotationSteps = 0;
+        skipAir = false;
+        blueprint = false;
     }
 
     /**
@@ -188,6 +207,16 @@ public final class PlacementPreview {
                                 boolean limited, BlockState[] palette, int[] positions,
                                 int[] indexes) {
         if (id == null || !id.equals(ghostId)) {
+            return;
+        }
+        PlacementPreview.sizeX = sizeX;
+        PlacementPreview.sizeY = sizeY;
+        PlacementPreview.sizeZ = sizeZ;
+        clamp();
+        if (blueprint && (limited || positions.length == 0 || palette.length == 0
+                || positions.length != indexes.length)) {
+            planMessage(limited ? "large" : "empty");
+            stop();
             return;
         }
         if (limited) {
@@ -203,6 +232,13 @@ public final class PlacementPreview {
         ghost = new GhostStructure(ghostId, sizeX, sizeY, sizeZ, total,
                 palette, positions, indexes);
         ghost.rotate(rotationSteps);
+    }
+
+    private static void planMessage(String key) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null) {
+            minecraft.player.displayClientMessage(new TranslationTextComponent("buildcapture.plan." + key), false);
+        }
     }
 
     private static void showLimited(int total) {

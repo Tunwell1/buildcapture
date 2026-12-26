@@ -93,7 +93,7 @@ public final class StructureActions {
                 }
                 ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> current),
                         new StructureListPacket(result, libraryPath,
-                                CaptureSelection.last(current) != null));
+                                CaptureSelection.last(current) != null, PlacementUndo.available(current)));
             });
         });
     }
@@ -239,6 +239,7 @@ public final class StructureActions {
 
     public enum PlaceStatus {
         PLACED,
+        PLACED_NO_UNDO,
         INVALID,
         NOT_FOUND,
         /** The file is there but the template loader rejected it. */
@@ -264,7 +265,7 @@ public final class StructureActions {
      * drift apart; the caller owns the wording of the result.
      */
     public static PlaceStatus place(ServerPlayerEntity player, @Nullable ResourceLocation id,
-                                    int rotationSteps, BlockPos origin) {
+                                    int rotationSteps, BlockPos origin, boolean skipAir) {
         if (id == null || !CaptureExporter.isSafeId(id)) {
             return PlaceStatus.INVALID;
         }
@@ -295,8 +296,7 @@ public final class StructureActions {
                 .setRotation(rotation)
                 .setIgnoreEntities(false)
                 .setKnownShape(true);
-        template.placeInWorld(world, placementOrigin, settings, world.random);
-        return PlaceStatus.PLACED;
+        return PlacementUndo.place(player, template, placementOrigin, settings, skipAir);
     }
 
     public static void delete(ServerPlayerEntity player, @Nullable ResourceLocation id) {
@@ -330,15 +330,8 @@ public final class StructureActions {
             return;
         }
 
-        boolean removed = false;
-        if (worldExists) {
-            removed |= CaptureBackups.delete(worldFile);
-        }
-        if (libraryExists) {
-            removed |= CaptureBackups.delete(libraryFile);
-        }
-        if (!removed) {
-            fail(player, "buildcapture.capture.not_found", id.toString());
+        if (worldFile == null || !CaptureBackups.replacePair(worldFile, null, libraryFile, null)) {
+            fail(player, "buildcapture.capture.delete_failed", id.toString());
             return;
         }
         TemplateExport.forget(player.getServer(), id);
@@ -354,6 +347,9 @@ public final class StructureActions {
         switch (result.status()) {
             case NOTHING:
                 fail(player, "buildcapture.capture.nothing_to_undo");
+                return;
+            case CONFLICT:
+                fail(player, "buildcapture.capture.undo_conflict", result.id());
                 return;
             case FAILED:
                 fail(player, "buildcapture.capture.undo_failed", result.id());

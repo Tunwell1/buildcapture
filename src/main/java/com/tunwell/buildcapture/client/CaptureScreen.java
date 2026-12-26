@@ -50,11 +50,15 @@ public final class CaptureScreen extends Screen {
 
     private TextFieldWidget searchField;
     private Button placeButton;
+    private Button blueprintButton;
     private Button rotateButton;
     private Button importButton;
     private Button deleteButton;
     private Button folderButton;
     private Button undoButton;
+    private Button unplaceButton;
+    private Button historyButton;
+    private boolean skipAir;
 
     private int left;
     private int top;
@@ -101,14 +105,16 @@ public final class CaptureScreen extends Screen {
 
         int statusY = top + panelHeight - 14;
         int bottom2 = statusY - 4 - 18;
-        int bottom1 = bottom2 - 2 - 18;
+        int middle = bottom2 - 20;
+        int bottom1 = middle - 20;
         listHeight = Math.max(ROW_HEIGHT, bottom1 - 6 - listTop);
         visibleRows = listHeight / ROW_HEIGHT;
 
-        int searchWidth = inner - 90 - 6;
+        int searchWidth = inner - 164;
         searchField = new TextFieldWidget(this.font, left + 8, top + 18, searchWidth, 18,
                 new TranslationTextComponent("buildcapture.capture.gui.search"));
         searchField.setMaxLength(64);
+        searchField.setValue(filter);
         searchField.setResponder(text -> {
             filter = text == null ? "" : text;
             scroll = 0;
@@ -116,41 +122,76 @@ public final class CaptureScreen extends Screen {
         });
         addButton(searchField);
 
-        Button refresh = addButton(new Button(left + 8 + searchWidth + 6, top + 18, 90, 18,
+        addButton(new Button(listLeft + searchWidth + 6, top + 18, 70, 18,
                 new TranslationTextComponent("buildcapture.capture.gui.refresh"),
                 button -> ModNetwork.CHANNEL.sendToServer(StructureActionPacket.list())));
+        blueprintButton = addButton(new Button(listLeft + inner - 84, top + 18, 84, 18,
+                new TranslationTextComponent(LiveBlueprint.current() == null
+                        ? "buildcapture.plan.start" : "buildcapture.plan.manage"), button -> {
+            if (LiveBlueprint.current() != null) {
+                minecraft.setScreen(new BlueprintScreen(this, LiveBlueprint.current()));
+            } else {
+                previewSelected(true);
+            }
+        }));
 
         int buttonWidth = (inner - 12) / 4;
         placeButton = addButton(new Button(left + 8, bottom1, buttonWidth, 18,
                 new TranslationTextComponent("buildcapture.capture.gui.place"),
-                button -> placeSelected()));
+                button -> previewSelected(false)));
         rotateButton = addButton(new Button(left + 8 + buttonWidth + 4, bottom1,
                 buttonWidth, 18, rotateLabel(), button -> {
             rotationSteps = (rotationSteps + 1) % 4;
             button.setMessage(rotateLabel());
         }));
-        importButton = addButton(new Button(left + 8 + (buttonWidth + 4) * 2, bottom1,
-                buttonWidth, 18, new TranslationTextComponent("buildcapture.capture.gui.import"),
-                button -> ImportUploader.openFileDialog()));
+        addButton(new Button(listLeft + (buttonWidth + 4) * 2, bottom1, buttonWidth, 18,
+                airLabel(), button -> {
+            skipAir = !skipAir;
+            button.setMessage(airLabel());
+        }));
         deleteButton = addButton(new Button(left + 8 + (buttonWidth + 4) * 3, bottom1,
                 buttonWidth, 18, new TranslationTextComponent("buildcapture.capture.gui.delete"),
                 button -> deleteSelected()));
 
-        int folderWidth = 110;
-        int undoWidth = 70;
-        int closeWidth = 64;
-        folderButton = addButton(new Button(left + 8, bottom2, folderWidth, 18,
-                new TranslationTextComponent("buildcapture.capture.gui.folder"),
-                button -> openFolder()));
-        undoButton = addButton(new Button(left + 8 + folderWidth + 4, bottom2, undoWidth, 18,
+        int third = (inner - 8) / 3;
+        historyButton = addButton(new Button(listLeft, middle, third, 18,
+                new TranslationTextComponent("buildcapture.capture.gui.history"), button -> {
+            if (selectedId != null) {
+                ModNetwork.CHANNEL.sendToServer(StructureActionPacket.history(selectedId));
+            }
+        }));
+        undoButton = addButton(new Button(listLeft + third + 4, middle, third, 18,
                 new TranslationTextComponent("buildcapture.capture.gui.undo"),
                 button -> ModNetwork.CHANNEL.sendToServer(StructureActionPacket.undo())));
+        unplaceButton = addButton(new Button(listLeft + (third + 4) * 2, middle, third, 18,
+                new TranslationTextComponent("buildcapture.capture.gui.unplace"),
+                button -> ModNetwork.CHANNEL.sendToServer(StructureActionPacket.unplace())));
+
+        int closeWidth = 64;
+        importButton = addButton(new Button(listLeft, bottom2, third, 18,
+                new TranslationTextComponent("buildcapture.capture.gui.import"),
+                button -> ImportUploader.openFileDialog()));
+        folderButton = addButton(new Button(listLeft + third + 4, bottom2, inner - third - closeWidth - 8, 18,
+                new TranslationTextComponent("buildcapture.capture.gui.folder"),
+                button -> openFolder()));
         addButton(new Button(left + 8 + inner - closeWidth, bottom2, closeWidth, 18,
                 new TranslationTextComponent("buildcapture.capture.gui.close"),
                 button -> onClose()));
 
         rebuild();
+        tick();
         ModNetwork.CHANNEL.sendToServer(StructureActionPacket.list());
+    }
+
+    private ITextComponent airLabel() {
+        return new TranslationTextComponent(skipAir ? "buildcapture.capture.gui.skip_air"
+                : "buildcapture.capture.gui.include_air");
+    }
+
+    public void showHistory(String id, List<String> world, List<String> library) {
+        if (id.equals(selectedId)) {
+            minecraft.setScreen(new HistoryScreen(this, id, world, library));
+        }
     }
 
     private ITextComponent rotateLabel() {
@@ -170,8 +211,11 @@ public final class CaptureScreen extends Screen {
         }
         StructureCatalog.Entry entry = selected();
         placeButton.active = entry != null && entry.size().getX() > 0;
+        blueprintButton.active = LiveBlueprint.current() != null || placeButton.active;
         deleteButton.active = entry != null;
+        historyButton.active = entry != null;
         undoButton.active = ClientStructureList.canUndo();
+        unplaceButton.active = ClientStructureList.canUnplace();
         folderButton.active = isLibraryDirectory(ClientStructureList.libraryPath());
     }
 
@@ -228,11 +272,11 @@ public final class CaptureScreen extends Screen {
         lastClickId = entry.id().toString();
         lastClickAt = now;
         if (doubleClick) {
-            placeSelected();
+            previewSelected(false);
         }
     }
 
-    private void placeSelected() {
+    private void previewSelected(boolean blueprint) {
         StructureCatalog.Entry entry = selected();
         if (entry == null) {
             return;
@@ -244,11 +288,11 @@ public final class CaptureScreen extends Screen {
             }
             return;
         }
-        PlacementPreview.start(entry, rotationSteps);
+        PlacementPreview.start(entry, rotationSteps, skipAir, blueprint);
         onClose();
         if (this.minecraft != null && this.minecraft.player != null) {
             this.minecraft.player.displayClientMessage(new TranslationTextComponent(
-                    "buildcapture.capture.preview_hint", entry.id().toString(),
+                    blueprint ? "buildcapture.plan.hint" : "buildcapture.capture.preview_hint", entry.id().toString(),
                     CaptureKeys.FACE_EDIT.getTranslatedKeyMessage(),
                     CaptureKeys.WHEEL_VERTICAL.getTranslatedKeyMessage()), false);
         }

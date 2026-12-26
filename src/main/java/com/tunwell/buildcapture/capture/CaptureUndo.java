@@ -24,6 +24,7 @@ public final class CaptureUndo {
         NOTHING,
         RESTORED,
         REMOVED,
+        CONFLICT,
         FAILED
     }
 
@@ -64,37 +65,24 @@ public final class CaptureUndo {
             return new Result(Status.FAILED, last.id());
         }
 
-        Path backup = last.backup();
-        boolean restored;
-        if (backup != null && Files.exists(backup)) {
-            if (!CaptureBackups.restore(last.file(), backup)) {
-                return new Result(Status.FAILED, id.toString());
-            }
-            restoreCache(server, id, backup);
-            restored = true;
-        } else {
-            CaptureBackups.delete(last.file());
-            TemplateExport.forget(server, id);
-            restored = false;
+        // Verify the complete pair before touching either file. In particular,
+        // a pruned backup is not the same thing as a first-time save.
+        if (!last.file().equals(CaptureExporter.datapackPath(server, id))
+                || (last.libraryFile() != null && !last.libraryFile().equals(StructureLibrary.path(id)))
+                || !last.unchanged()) {
+            return new Result(Status.CONFLICT, last.id());
+        }
+        if (!CaptureBackups.replacePair(last.file(), last.backup(), last.libraryFile(), last.libraryBackup())) {
+            return new Result(Status.FAILED, last.id());
         }
 
-        undoLibrary(last);
+        TemplateExport.forget(server, id);
+        if (last.backup() != null) {
+            restoreCache(server, id, last.file());
+        }
         CaptureSelection.forget(player);
+        boolean restored = last.backup() != null || last.libraryBackup() != null;
         return new Result(restored ? Status.RESTORED : Status.REMOVED, id.toString());
-    }
-
-    /** Restores the library copy to the state it had before the capture. */
-    private static void undoLibrary(CaptureSelection.Last last) {
-        Path libraryFile = last.libraryFile();
-        if (libraryFile == null) {
-            return;
-        }
-        Path libraryBackup = last.libraryBackup();
-        if (libraryBackup != null && Files.exists(libraryBackup)) {
-            CaptureBackups.restore(libraryFile, libraryBackup);
-        } else {
-            CaptureBackups.delete(libraryFile);
-        }
     }
 
     private static void restoreCache(MinecraftServer server, ResourceLocation id, Path backup) {

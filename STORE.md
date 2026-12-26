@@ -1,4 +1,4 @@
-# Build Capture - store copy (1.1.8)
+# Build Capture - store copy (1.2.0)
 
 Ready-to-paste text for Modrinth and CurseForge. Keep it in sync with the
 released jar.
@@ -8,21 +8,19 @@ released jar.
 | Field | Value |
 | --- | --- |
 | Name | Build Capture |
-| Version | 1.1.8 |
+| Version | 1.2.0 |
 | Minecraft | 1.16.5 |
 | Loader | Forge 36.2.42 or newer (1.16.x) |
 | License | MIT |
 | Environment | Client and server |
 | Modrinth categories | Utility, Management |
 | CurseForge categories | Server Utility, Utility & QoL |
-| File | `buildcapture-1.1.8+mc1.16.5+forge.jar` |
+| File | `buildcapture-1.2.0+mc1.16.5+forge.jar` |
 | Mod id | `buildcapture` |
 
 Short summary (Modrinth / CurseForge "Summary", under 256 characters):
 
-> Select any build and save it as a standard datapack structure. Drag the box
-> with the mouse, preview placements, import .nbt files in-game and keep a
-> library shared by every world — no WorldEdit and no proprietary format.
+> Save builds as vanilla .nbt structures, then paste them or rebuild them by hand with a live blueprint. Track missing blocks, spot mistakes and compare materials with your inventory. Includes a shared library, version history and undo.
 
 ---
 
@@ -39,6 +37,22 @@ blocks preserved, so the mod is not needed to *use* a capture.
 
 It is a small, focused tool: no schematic format, no external editor, no
 dependency on WorldEdit.
+
+### Live blueprints
+
+Want to rebuild a creative design in survival? Press `C`, pick the capture and
+choose **Blueprint**. Rotate and position the ghost, then right-click to pin it.
+You place the blocks yourself. The guide works through one layer at a time and
+returns to an earlier layer if a finished block breaks.
+
+- **Cyan** marks missing blocks, **red** marks the wrong material and **amber**
+  flags placement mistakes such as a sideways log. A white outline and coordinates
+  point to the next block. Correct blocks disappear from the guide.
+- Press `B` for a map of the current layer and a list of remaining blocks next
+  to your inventory counts. Use `Page Up` / `Page Down` to switch layers and
+  `Home` to resume automatic mode.
+- The guide needs the client mod, operator access and a full block preview.
+  It only counts loaded chunks towards progress. Leaving the world clears it.
 
 ### Quick start
 
@@ -104,6 +118,10 @@ block. Right-click (or Enter) places it; middle-click or Escape cancels. Nothing
 is written until you confirm, and the server re-checks the id, distance and
 build height.
 
+Choose **Skip air** to leave existing terrain in the gaps. **Undo placement**
+restores your last placement, including block inventories, provided nobody has
+changed the affected blocks since. This works in the same dimension until logout.
+
 **Import .nbt** opens the system file dialog. You can also drop one or more
 `.nbt` files onto the game window. The client uploads the file to the server in
 chunks (the serverbound packet limit is 32 KiB), the server validates it as a
@@ -113,7 +131,7 @@ if that name is taken. Files saved by a newer Minecraft are accepted with a
 DataVersion warning. Only operators can import.
 
 **Delete** removes the entry from both places, keeping a backup, and asks for a
-second click first. **Undo** reverts your last operation — a save goes back to
+second click first. **Undo file** reverts your last file operation — a save goes back to
 the version it replaced, an import is removed, a delete is restored — and is
 disabled when there is nothing to revert. **Open library folder** opens
 `buildcapture_structures` in the file manager — only meaningful when the server
@@ -128,11 +146,10 @@ every world, which makes it a practical place to keep a personal kit of parts.
 `/capture list` marks library-only entries with `*`, and `/capture place` falls
 back to the library when the world copy does not exist.
 
-Overwriting an existing structure never destroys it: up to 20 previous versions
-are kept under `world/buildcapture_backups/`, and `/capture undo` reverts your
-last file operation: a save is restored to its previous version, an import is
-removed, a delete is restored. The world and library copies are handled
-together.
+Open **History** to restore a timestamped version. Up to 20 previous versions
+per source are kept under `world/buildcapture_backups/`. Use `/capture history
+castle/tower` to recover a deleted capture. `/capture undo` checks both current
+copies and their backups before reverting your last file operation.
 
 ### Commands
 
@@ -145,11 +162,14 @@ together.
 | `/capture shrink <dir> [n]` | Shrink it from one side. |
 | `/capture move <dir> [n]` | Move the whole box without changing its size. |
 | `/capture save <name>` | Save the box as a datapack structure. |
-| `/capture place <name> [90\|180\|270]` | Place a captured structure in front of you. Tab completes stored names. |
+| `/capture place <name> [90\|180\|270] [noair]` | Place a structure. Add `noair` to skip air. |
+| `/capture unplace` | Undo your last placement. |
+| `/capture history <name>` | List available backups. Click a version to fill in a restore command. |
+| `/capture restore <name> <version>` | Restore a backup to the world and configured library. |
 | `/capture info <name>` | Show a structure's size, file size and the copies in the world and the library. |
 | `/capture gui` | Open the structure browser (same as the `C` key). |
 | `/capture list` | List captures from the world and the library. |
-| `/capture undo` | Revert your last save, import or delete. |
+| `/capture undo` | Revert your last save, import, delete or version restore. |
 | `/capture status` | Show both corners, the box size and the library folder. |
 | `/capture clear` | Drop the selection. |
 | `/capture reload` | Rescan and enable the capture datapack. |
@@ -165,6 +185,7 @@ not needed for the normal flow.
 | `[` / `]` | Set corner 1 / 2 at the targeted block. |
 | `Enter` | Save the selection; the name dialog is pre-filled with a timestamp. Places the preview while one is active. |
 | `C` | Open the structure browser. |
+| `B` / `Home` | Open the blueprint checklist / resume automatic layers. |
 | `Left Alt` (hold) | Edit the selection: move with the wheel, resize by dragging a face. Turns the placement preview with the wheel. |
 | `R` | Turn the placement preview. |
 | Arrows / `Page Up` / `Page Down` | Move the preview one block. |
@@ -184,6 +205,7 @@ build five blocks.
 | `capture.clearAfterSave` | `true` | Drop the selection after a successful save. |
 | `capture.importMaxMb` | 16 | Largest `.nbt` file the browser accepts (1–64 MB). |
 | `capture.previewMaxBlocks` | `150000` | Largest preview drawn block by block (1000–150000). |
+| `capture.undoMaxBlocks` | `150000` | Changed blocks remembered per player for placement undo. |
 | `capture.previewTranslucent` | `true` | Draw the preview as translucent block models; off is solid. |
 
 ### Multiplayer and permissions
@@ -207,8 +229,8 @@ normally — they just do not see the box or the browser.
   blocks; larger ones still place, with just the footprint box shown.
 - A capture containing a structure block is refused, to avoid recursive
   structure placement.
-- `/capture undo` only covers the last save, import or delete of the player who
-  ran it.
+- Network protocol 8: update both sides if the client also runs Build Capture.
+  File undo records from 1.1.8 or earlier cannot be verified; use History instead.
 
 ### License
 
@@ -217,10 +239,14 @@ mod.
 
 ---
 
-## Screenshots (1920×1080, ready)
+## Screenshots
 
 1. `screenshots/01-selection.png` — the translucent box around the winged statue.
 2. `screenshots/02-face-edit.png` — face-edit key held: highlighted face and corner panel.
 3. `screenshots/03-browser.png` — the structure browser with five entries, one selected.
 4. `screenshots/04-preview.png` — placement preview: green footprint box and ghost.
 5. `screenshots/05-placed-result.png` — optional: the placed copy next to the original.
+6. `screenshots/06-live-blueprint.png` — live blueprint with missing blocks and two placement mistakes.
+7. `screenshots/07-blueprint-materials.png` — inventory checklist with a colour-coded layer map.
+8. `screenshots/08-pin-blueprint.png` — positioning the full cabin before pinning the guide.
+9. `screenshots/09-blueprint-complete.png` — the completed cabin, 185/185 blocks.

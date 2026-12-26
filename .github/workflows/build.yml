@@ -15,10 +15,15 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: |
+            8
+            17
       - uses: gradle/actions/setup-gradle@v3
       - name: Build and test
         run: ./gradlew build --no-daemon
+      - name: Exercise captures on an isolated Forge server
+        run: ./gradlew runServer -PserverChecks --no-daemon
+        timeout-minutes: 15
       - uses: actions/upload-artifact@v4
         with:
           name: buildcapture-jar

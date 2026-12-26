@@ -17,12 +17,14 @@ public final class StructureListPacket {
     private final List<StructureCatalog.Entry> entries;
     private final String libraryPath;
     private final boolean canUndo;
+    private final boolean canUnplace;
 
     public StructureListPacket(List<StructureCatalog.Entry> entries, String libraryPath,
-                               boolean canUndo) {
+                               boolean canUndo, boolean canUnplace) {
         this.entries = entries;
         this.libraryPath = libraryPath;
         this.canUndo = canUndo;
+        this.canUnplace = canUnplace;
     }
 
     public static void encode(StructureListPacket message, PacketBuffer buffer) {
@@ -38,6 +40,7 @@ public final class StructureListPacket {
         }
         buffer.writeUtf(message.libraryPath, 512);
         buffer.writeBoolean(message.canUndo);
+        buffer.writeBoolean(message.canUnplace);
     }
 
     public static StructureListPacket decode(PacketBuffer buffer) {
@@ -58,14 +61,14 @@ public final class StructureListPacket {
         }
         String libraryPath = buffer.readUtf(512);
         boolean canUndo = buffer.readBoolean();
-        return new StructureListPacket(entries, libraryPath, canUndo);
+        return new StructureListPacket(entries, libraryPath, canUndo, buffer.readBoolean());
     }
 
     public void handle(Supplier<NetworkEvent.Context> supplier) {
         NetworkEvent.Context context = supplier.get();
         context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
                 () -> () -> com.tunwell.buildcapture.client.ClientStructureList
-                        .set(this.entries, this.libraryPath, this.canUndo)));
+                        .set(this.entries, this.libraryPath, this.canUndo, this.canUnplace)));
         context.setPacketHandled(true);
     }
 }

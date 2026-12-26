@@ -6,6 +6,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -87,6 +88,30 @@ public final class GhostStructure {
     /** Packed local position after rotation, using {@link #AXIS_BITS} bits per axis. */
     public int position(int index) {
         return positions[index];
+    }
+
+    /** A single layer is already rotated and every model has an exposed top.
+     * Share the palette and avoid rebuilding the full visibility map. */
+    GhostStructure slice(List<Integer> selected) {
+        return new GhostStructure(this, selected);
+    }
+
+    private GhostStructure(GhostStructure source, List<Integer> selected) {
+        id = source.id;
+        baseSizeX = sizeX = source.sizeX;
+        baseSizeY = sizeY = source.sizeY;
+        baseSizeZ = sizeZ = source.sizeZ;
+        totalBlocks = selected.size();
+        basePalette = palette = source.palette;
+        basePositions = positions = new int[totalBlocks];
+        baseIndexes = new int[totalBlocks];
+        visible = new boolean[totalBlocks];
+        for (int i = 0; i < totalBlocks; i++) {
+            int index = selected.get(i);
+            positions[i] = source.positions[index];
+            baseIndexes[i] = source.baseIndexes[index];
+            visible[i] = true;
+        }
     }
 
     /** Changes whenever the rotated block list is rebuilt. */

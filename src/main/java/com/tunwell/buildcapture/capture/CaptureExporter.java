@@ -143,7 +143,12 @@ public final class CaptureExporter {
         template.setAuthor(player.getName().getString());
         CompoundNBT nbt = template.save(new CompoundNBT());
 
-        MinecraftServer server = player.getServer();
+        return write(player.getServer(), id, nbt, size, jigsaws);
+    }
+
+    /** Saving and restoring history share backup, cache and mirror semantics. */
+    static Result write(MinecraftServer server, ResourceLocation id, CompoundNBT nbt,
+                        BlockPos size, int jigsaws) {
         if (!writePackMeta(server)) {
             return new Result(Status.WRITE_FAILED, id, null, null, null, null, false, size, jigsaws);
         }
@@ -169,7 +174,7 @@ public final class CaptureExporter {
         Path libraryFile = StructureLibrary.path(id);
         Path libraryBackup = null;
         boolean libraryFailed = false;
-        if (libraryFile != null) {
+        if (libraryFile != null && !file.equals(libraryFile)) {
             if (Files.exists(libraryFile)) {
                 libraryBackup = CaptureBackups.backup(server, id, libraryFile, "library");
                 if (libraryBackup == null) {

@@ -8,7 +8,7 @@ import net.minecraftforge.fml.network.simple.SimpleChannel;
 import java.util.function.Predicate;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "7";
+    private static final String PROTOCOL = "8";
 
     // The capture commands run on the server, so the channel must also accept
     // clients that do not have the mod: they cannot render the box, but they can
@@ -106,5 +106,7 @@ public final class ModNetwork {
                 CaptureCommandPacket::decode,
                 CaptureCommandPacket::handle
         );
+        CHANNEL.registerMessage(11, HistoryPacket.class, HistoryPacket::encode,
+                HistoryPacket::decode, HistoryPacket::handle);
     }
 }

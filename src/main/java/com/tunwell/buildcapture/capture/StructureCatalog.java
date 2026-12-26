@@ -93,8 +93,11 @@ public final class StructureCatalog {
                 continue;
             }
             Entry world = byId.get(id.toString());
-            byId.put(id.toString(), new Entry(id, world != null, true,
-                    sizeOf(file), lengthOf(file)));
+            // Match /capture info: an additional library copy must not replace
+            // the dimensions or file size of the capture in this world.
+            byId.put(id.toString(), world == null
+                    ? new Entry(id, false, true, sizeOf(file), lengthOf(file))
+                    : new Entry(id, true, true, world.size(), world.bytes()));
         }
 
         List<Entry> entries = new ArrayList<>(byId.values());

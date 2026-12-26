@@ -1,11 +1,15 @@
 package com.tunwell.buildcapture.capture;
 
+import com.google.common.hash.Hashing;
+import com.tunwell.buildcapture.BuildCapture;
 import net.minecraft.entity.player.ServerPlayerEntity;
 import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 
 import javax.annotation.Nullable;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
@@ -21,6 +25,7 @@ public final class CaptureSelection {
     private static final String LAST_BACKUP_TAG = "bc_capture_last_backup";
     private static final String LAST_LIBRARY_FILE_TAG = "bc_capture_last_library_file";
     private static final String LAST_LIBRARY_BACKUP_TAG = "bc_capture_last_library_backup";
+    private static final String LAST_REVISION_TAG = "bc_capture_last_revision";
 
     private CaptureSelection() {
     }
@@ -57,7 +62,13 @@ public final class CaptureSelection {
     public static void remember(ServerPlayerEntity player, ResourceLocation id,
                                 Path file, @Nullable Path backup,
                                 @Nullable Path libraryFile, @Nullable Path libraryBackup) {
+        String revision = revision(file, backup, libraryFile, libraryBackup);
+        if (revision == null) {
+            forget(player);
+            return;
+        }
         CompoundNBT data = player.getPersistentData();
+        data.putString(LAST_REVISION_TAG, revision);
         data.putString(LAST_ID_TAG, id.toString());
         data.putString(LAST_FILE_TAG, file.toString());
         if (backup == null) {
@@ -94,11 +105,44 @@ public final class CaptureSelection {
         Path libraryBackup = data.contains(LAST_LIBRARY_BACKUP_TAG, 8)
                 ? Paths.get(data.getString(LAST_LIBRARY_BACKUP_TAG))
                 : null;
-        return new Last(id, file, backup, libraryFile, libraryBackup);
+        return new Last(id, file, backup, libraryFile, libraryBackup, data.getString(LAST_REVISION_TAG));
+    }
+
+    /** Remember the state *after* the edit, including an absent file after a delete. */
+    @Nullable
+    private static String revision(Path file, @Nullable Path backup,
+                                   @Nullable Path libraryFile, @Nullable Path libraryBackup) {
+        try {
+            if ((backup != null && !Files.isRegularFile(backup))
+                    || (libraryBackup != null && !Files.isRegularFile(libraryBackup))) {
+                return null;
+            }
+            return stamp(file) + "|" + stamp(backup) + "|"
+                    + stamp(libraryFile) + "|" + stamp(libraryBackup);
+        } catch (IOException exception) {
+            BuildCapture.LOGGER.warn("Could not verify undo files for {}", file, exception);
+            return null;
+        }
+    }
+
+    private static String stamp(@Nullable Path file) throws IOException {
+        if (file == null) {
+            return "unused";
+        }
+        if (Files.notExists(file)) {
+            return "absent";
+        }
+        if (!Files.isRegularFile(file)) {
+            throw new IOException("Missing or unreadable capture file: " + file);
+        }
+        // A replacement can have the same length and timestamp. Stream the compressed bytes.
+        return Files.getLastModifiedTime(file) + ":"
+                + com.google.common.io.Files.asByteSource(file.toFile()).hash(Hashing.sha256());
     }
 
     public static void forget(ServerPlayerEntity player) {
         CompoundNBT data = player.getPersistentData();
+        data.remove(LAST_REVISION_TAG);
         data.remove(LAST_ID_TAG);
         data.remove(LAST_FILE_TAG);
         data.remove(LAST_BACKUP_TAG);
@@ -115,14 +159,22 @@ public final class CaptureSelection {
         private final Path libraryFile;
         @Nullable
         private final Path libraryBackup;
+        private final String expectedRevision;
 
         private Last(String id, Path file, @Nullable Path backup,
-                     @Nullable Path libraryFile, @Nullable Path libraryBackup) {
+                     @Nullable Path libraryFile, @Nullable Path libraryBackup, String expectedRevision) {
             this.id = id;
             this.file = file;
             this.backup = backup;
             this.libraryFile = libraryFile;
             this.libraryBackup = libraryBackup;
+            this.expectedRevision = expectedRevision;
+        }
+
+        boolean unchanged() {
+            // Old records lack evidence that this is still the player's version.
+            return !expectedRevision.isEmpty()
+                    && expectedRevision.equals(revision(file, backup, libraryFile, libraryBackup));
         }
 
         public String id() {

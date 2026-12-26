@@ -5,6 +5,8 @@ import com.tunwell.buildcapture.capture.CaptureBackups;
 import com.tunwell.buildcapture.capture.CaptureExporter;
 import com.tunwell.buildcapture.capture.CaptureSelection;
 import com.tunwell.buildcapture.capture.CaptureUndo;
+import com.tunwell.buildcapture.capture.PlacementUndo;
+import com.tunwell.buildcapture.capture.StructureHistory;
 import com.tunwell.buildcapture.capture.StructureActions;
 import com.tunwell.buildcapture.capture.StructureCatalog;
 import com.tunwell.buildcapture.capture.StructureLibrary;
@@ -34,6 +36,7 @@ import net.minecraft.util.Rotation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.BlockRayTraceResult;
 import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.text.event.ClickEvent;
 import net.minecraft.util.text.TranslationTextComponent;
 import net.minecraft.world.storage.FolderName;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -129,6 +132,17 @@ public final class CaptureCommand {
                                 .suggests(CaptureCommand::suggestIds)
                                 .executes(context -> info(context.getSource(),
                                         StringArgumentType.getString(context, "name")))))
+                .then(Commands.literal("unplace")
+                        .executes(context -> unplace(context.getSource().getPlayerOrException())))
+                .then(Commands.literal("history")
+                        .then(Commands.argument("name", StringArgumentType.greedyString())
+                                .suggests(CaptureCommand::suggestIds)
+                                .executes(context -> history(context.getSource(),
+                                        StringArgumentType.getString(context, "name")))))
+                .then(Commands.literal("restore")
+                        .then(Commands.argument("version", StringArgumentType.greedyString())
+                                .executes(context -> restoreNamed(context.getSource(),
+                                        StringArgumentType.getString(context, "version")))))
                 .then(Commands.literal("gui")
                         .executes(context -> openGui(context.getSource())))
                 .then(Commands.literal("list")
@@ -388,22 +402,17 @@ public final class CaptureCommand {
         }
     }
 
-    private static int place(CommandSource source, String rawName, Rotation rotation)
-            throws CommandSyntaxException {
-        ServerPlayerEntity player = source.getPlayerOrException();
-        ResourceLocation id = parseId(rawName);
-        if (id == null) {
-            source.sendFailure(Messages.forSource(source, "buildcapture.capture.invalid_name"));
-            return 0;
-        }
-
-        BlockPos origin = player.blockPosition().relative(player.getDirection(), 2).below();
-        int steps = rotationSteps(rotation);
-        switch (StructureActions.place(player, id, steps, origin)) {
+    public static int placeAt(ServerPlayerEntity player, @Nullable ResourceLocation id, int steps,
+                              BlockPos origin, boolean skipAir) {
+        CommandSource source = player.createCommandSourceStack();
+        StructureActions.PlaceStatus status = StructureActions.place(player, id, steps, origin, skipAir);
+        switch (status) {
+            case PLACED_NO_UNDO:
             case PLACED:
-                source.sendSuccess(Messages.forSource(source, 
-                        "buildcapture.capture.placed", id.toString(),
-                        origin.getX(), origin.getY(), origin.getZ(), steps * 90), false);
+                String key = status == StructureActions.PlaceStatus.PLACED
+                        ? "buildcapture.capture.placed" : "buildcapture.capture.placed_no_undo";
+                source.sendSuccess(Messages.forSource(source, key, id.toString(),
+                        origin.getX(), origin.getY(), origin.getZ(), Math.floorMod(steps, 4) * 90), false);
                 return 1;
             case NOT_FOUND:
                 source.sendFailure(Messages.forSource(source, 
@@ -429,12 +438,16 @@ public final class CaptureCommand {
     }
 
     /**
-     * {@code /capture place <name> [90|180|270]}. The name is a greedy argument so
+     * {@code /capture place <name> [90|180|270] [noair]}. The name is a greedy argument so
      * that namespaced and folder ids can be typed and suggested, which means the
      * rotation arrives as part of the same string and is split back off here.
      */
     private static int placeNamed(CommandSource source, String raw) throws CommandSyntaxException {
         String name = raw.trim();
+        boolean skipAir = name.endsWith(" noair");
+        if (skipAir) {
+            name = name.substring(0, name.length() - " noair".length()).trim();
+        }
         Rotation rotation = Rotation.NONE;
         int space = name.lastIndexOf(' ');
         if (space >= 0) {
@@ -455,7 +468,64 @@ public final class CaptureCommand {
                 name = name.substring(0, space);
             }
         }
-        return place(source, name, rotation);
+        ServerPlayerEntity player = source.getPlayerOrException();
+        BlockPos origin = player.blockPosition().relative(player.getDirection(), 2).below();
+        return placeAt(player, parseId(name), rotationSteps(rotation), origin, skipAir);
+    }
+
+    public static int unplace(ServerPlayerEntity player) {
+        CommandSource source = player.createCommandSourceStack();
+        PlacementUndo.Status status = PlacementUndo.undo(player);
+        String key = "buildcapture.capture.unplace." + status.name().toLowerCase(Locale.ROOT);
+        if (status != PlacementUndo.Status.RESTORED) {
+            source.sendFailure(Messages.forSource(source, key));
+            return 0;
+        }
+        source.sendSuccess(Messages.forSource(source, key), false);
+        return 1;
+    }
+
+    private static int history(CommandSource source, String name) {
+        ResourceLocation id = parseId(name);
+        if (id == null) {
+            source.sendFailure(Messages.forSource(source, "buildcapture.capture.invalid_name"));
+            return 0;
+        }
+        List<String> versions = new ArrayList<>(CaptureBackups.versions(source.getServer(), id, false));
+        versions.addAll(CaptureBackups.versions(source.getServer(), id, true));
+        if (versions.isEmpty()) {
+            source.sendFailure(Messages.forSource(source, "buildcapture.capture.history_empty", id));
+            return 0;
+        }
+        source.sendSuccess(Messages.forSource(source, "buildcapture.capture.history_hint", id), false);
+        for (String token : versions) {
+            String restore = "/capture restore " + id + " " + token;
+            source.sendSuccess(Messages.forSource(source, "buildcapture.capture.history_entry", token)
+                    .copy().withStyle(style -> style.withClickEvent(new ClickEvent(
+                            ClickEvent.Action.SUGGEST_COMMAND, restore))), false);
+        }
+        return versions.size();
+    }
+
+    private static int restoreNamed(CommandSource source, String raw) throws CommandSyntaxException {
+        String value = raw.trim();
+        int space = value.lastIndexOf(' ');
+        return restore(source.getPlayerOrException(), space < 0 ? null : parseId(value.substring(0, space)),
+                value.substring(space + 1));
+    }
+
+    public static int restore(ServerPlayerEntity player, @Nullable ResourceLocation id, String token) {
+        CommandSource source = player.createCommandSourceStack();
+        CaptureExporter.Result result = id == null ? null : StructureHistory.restore(player, id, token);
+        if (result == null || result.status() != CaptureExporter.Status.SAVED) {
+            source.sendFailure(Messages.forSource(source, "buildcapture.capture.restore_failed", token));
+            return 0;
+        }
+        source.sendSuccess(Messages.forSource(source, "buildcapture.capture.restored", id, token), false);
+        if (result.libraryFailed()) {
+            source.sendFailure(Messages.forSource(source, "buildcapture.capture.library_failed"));
+        }
+        return 1;
     }
 
     private static int rotationSteps(Rotation rotation) {
@@ -595,6 +665,11 @@ public final class CaptureCommand {
         if (result.status() == CaptureUndo.Status.NOTHING) {
             source.sendFailure(Messages.forSource(source, 
                     "buildcapture.capture.nothing_to_undo"));
+            return 0;
+        }
+        if (result.status() == CaptureUndo.Status.CONFLICT) {
+            source.sendFailure(Messages.forSource(source,
+                    "buildcapture.capture.undo_conflict", result.id()));
             return 0;
         }
         if (result.status() == CaptureUndo.Status.FAILED) {

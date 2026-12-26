@@ -1,6 +1,33 @@
 Build Capture changelog
 =======================
 
+1.2.0
+-----
+
+- Live blueprints: pin a rotated preview as a building guide. Correct blocks
+  disappear, incorrect blocks and orientations are highlighted separately,
+  and the HUD tracks progress and points to the nearest unfinished position.
+- Build layer by layer automatically or use Page Up / Page Down to choose a
+  layer. Home resumes automatic mode. B opens the live block checklist,
+  inventory comparison and blueprint controls. Rebind under Build Capture.
+- Guides use the existing preview packet and never paste blocks. Scans run
+  in batches, and unloaded chunks never count as finished work.
+
+1.1.9
+-----
+
+- Undo placement with /capture unplace or the browser. Restores the previous
+  terrain and block inventories and refuses to overwrite later edits. The
+  per-player session limit is capture.undoMaxBlocks (default 150,000).
+- Skip air in the browser or append noair to /capture place, after rotation.
+- Browse timestamped world and library backups in History or /capture history.
+  /capture restore can bring back deleted captures. Restores can be undone.
+- File undo verifies both copies and their backups. Missing backups and edits
+  by other players no longer get mistaken for a first save. A library-only
+  restore reports success correctly. Catalog sizes prefer the world copy.
+- Added automatic Forge server checks to CI. Network protocol 8: update the
+  mod on both sides when using a modded client.
+
 1.1.8
 -----
 

@@ -1,6 +1,9 @@
 package com.tunwell.buildcapture.network;
 
+import com.tunwell.buildcapture.capture.CaptureBackups;
+import com.tunwell.buildcapture.capture.CaptureExporter;
 import com.tunwell.buildcapture.capture.StructureActions;
+import com.tunwell.buildcapture.command.CaptureCommand;
 import net.minecraft.entity.player.ServerPlayerEntity;
 import net.minecraft.network.PacketBuffer;
 import net.minecraft.util.ResourceLocation;
@@ -8,6 +11,7 @@ import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TranslationTextComponent;
 import net.minecraftforge.fml.network.NetworkEvent;
+import net.minecraftforge.fml.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.function.Supplier;
@@ -18,7 +22,11 @@ public final class StructureActionPacket {
         LIST,
         PLACE,
         DELETE,
-        UNDO
+        UNDO,
+        PLACE_NO_AIR,
+        UNPLACE,
+        HISTORY,
+        RESTORE
     }
 
     private final Action action;
@@ -26,20 +34,38 @@ public final class StructureActionPacket {
     private final String id;
     private final int rotation;
     private final BlockPos pos;
+    private final String token;
 
     private StructureActionPacket(Action action, @Nullable String id, int rotation, BlockPos pos) {
+        this(action, id, rotation, pos, "");
+    }
+
+    private StructureActionPacket(Action action, @Nullable String id, int rotation, BlockPos pos, String token) {
         this.action = action;
         this.id = id;
         this.rotation = rotation;
         this.pos = pos;
+        this.token = token;
     }
 
     public static StructureActionPacket list() {
         return new StructureActionPacket(Action.LIST, null, 0, BlockPos.ZERO);
     }
 
-    public static StructureActionPacket place(String id, int rotationSteps, BlockPos pos) {
-        return new StructureActionPacket(Action.PLACE, id, rotationSteps, pos);
+    public static StructureActionPacket place(String id, int rotationSteps, BlockPos pos, boolean skipAir) {
+        return new StructureActionPacket(skipAir ? Action.PLACE_NO_AIR : Action.PLACE, id, rotationSteps, pos);
+    }
+
+    public static StructureActionPacket unplace() {
+        return new StructureActionPacket(Action.UNPLACE, null, 0, BlockPos.ZERO);
+    }
+
+    public static StructureActionPacket history(String id) {
+        return new StructureActionPacket(Action.HISTORY, id, 0, BlockPos.ZERO);
+    }
+
+    public static StructureActionPacket restore(String id, String token) {
+        return new StructureActionPacket(Action.RESTORE, id, 0, BlockPos.ZERO, token);
     }
 
     public static StructureActionPacket delete(String id) {
@@ -55,6 +81,9 @@ public final class StructureActionPacket {
         buffer.writeUtf(message.id == null ? "" : message.id, 256);
         buffer.writeVarInt(message.rotation);
         buffer.writeBlockPos(message.pos);
+        if (message.action == Action.RESTORE) {
+            buffer.writeUtf(message.token, 20);
+        }
     }
 
     public static StructureActionPacket decode(PacketBuffer buffer) {
@@ -65,8 +94,9 @@ public final class StructureActionPacket {
         if (ordinal >= Action.values().length) {
             throw new IllegalArgumentException("Unknown structure action: " + ordinal);
         }
-        return new StructureActionPacket(Action.values()[ordinal], id.isEmpty() ? null : id,
-                rotation, pos);
+        Action action = Action.values()[ordinal];
+        return new StructureActionPacket(action, id.isEmpty() ? null : id,
+                rotation, pos, action == Action.RESTORE ? buffer.readUtf(20) : "");
     }
 
     public void handle(Supplier<NetworkEvent.Context> supplier) {
@@ -87,41 +117,25 @@ public final class StructureActionPacket {
                 case LIST:
                     StructureActions.sendList(player);
                     break;
-                case PLACE: {
-                    StructureActions.PlaceStatus status =
-                            StructureActions.place(player, parsed, rotation, pos);
-                    switch (status) {
-                        case PLACED:
-                            player.sendMessage(new TranslationTextComponent(
-                                    "buildcapture.capture.placed", String.valueOf(parsed),
-                                    pos.getX(), pos.getY(), pos.getZ(),
-                                    Math.floorMod(rotation, 4) * 90), Util.NIL_UUID);
-                            break;
-                        case NOT_FOUND:
-                            player.sendMessage(new TranslationTextComponent(
-                                    "buildcapture.capture.not_found", String.valueOf(parsed)),
-                                    Util.NIL_UUID);
-                            break;
-                        case UNREADABLE:
-                            player.sendMessage(new TranslationTextComponent(
-                                    "buildcapture.capture.unreadable", String.valueOf(parsed)),
-                                    Util.NIL_UUID);
-                            break;
-                        case TOO_FAR:
-                            player.sendMessage(new TranslationTextComponent(
-                                    "buildcapture.capture.too_far"), Util.NIL_UUID);
-                            break;
-                        case OUT_OF_WORLD:
-                            player.sendMessage(new TranslationTextComponent(
-                                    "buildcapture.capture.out_of_world"), Util.NIL_UUID);
-                            break;
-                        default:
-                            player.sendMessage(new TranslationTextComponent(
-                                    "buildcapture.capture.invalid_name"), Util.NIL_UUID);
-                            break;
+                case PLACE:
+                case PLACE_NO_AIR:
+                    CaptureCommand.placeAt(player, parsed, rotation, pos, action == Action.PLACE_NO_AIR);
+                    break;
+                case UNPLACE:
+                    CaptureCommand.unplace(player);
+                    StructureActions.sendList(player);
+                    break;
+                case HISTORY:
+                    if (parsed != null && CaptureExporter.isSafeId(parsed)) {
+                        ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                                new HistoryPacket(id, CaptureBackups.versions(player.getServer(), parsed, false),
+                                        CaptureBackups.versions(player.getServer(), parsed, true)));
                     }
                     break;
-                }
+                case RESTORE:
+                    CaptureCommand.restore(player, parsed, token);
+                    StructureActions.sendList(player);
+                    break;
                 case DELETE:
                     StructureActions.delete(player, parsed);
                     break;

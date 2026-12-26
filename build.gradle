@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     id 'eclipse'
     id 'idea'
@@ -7,6 +9,16 @@ plugins {
 
 version = "${mod_version}+mc${minecraft_version}+forge"
 group = mod_group_id
+
+// The functional suite runs under Forge in a separate build and game directory.
+// Keep its event subscriber out of normal classes, runs and release artifacts.
+def serverChecks = providers.gradleProperty('serverChecks').isPresent()
+def checkDir = file('build/server-checks/run')
+if (serverChecks) {
+    layout.buildDirectory.set(file('build/server-checks/classes-build'))
+    sourceSets.main.java.srcDir('src/serverTest/java')
+    tasks.named('jar').configure { exclude '**/ServerProbe*.class' }
+}
 
 base {
     archivesName = 'buildcapture'
@@ -89,6 +101,10 @@ minecraft {
 
         server {
             args '--nogui'
+            if (serverChecks) {
+                workingDirectory checkDir
+                property 'buildcapture.probe', 'true'
+            }
         }
 
         data {
@@ -97,6 +113,32 @@ minecraft {
 
             // Specify the modid for data generation, where to output the resulting resource, and where to look for existing resources.
             args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+        }
+    }
+}
+
+if (serverChecks) {
+    tasks.matching { it.name == 'runServer' }.configureEach {
+        timeout = Duration.ofMinutes(4)
+        doFirst {
+            // Do not carry entities, files or server settings over between runs.
+            project.delete(checkDir)
+            checkDir.mkdirs()
+            new File(checkDir, 'eula.txt').text = 'eula=true\n'
+            new File(checkDir, 'server.properties').text = '''server-ip=127.0.0.1
+server-port=0
+level-name=probe
+generate-structures=false
+view-distance=3
+spawn-monsters=false
+spawn-animals=false
+'''
+        }
+        doLast {
+            def log = new File(checkDir, 'logs/latest.log').text
+            if (!(log =~ /PROBE Completed: [1-9][0-9]* passed, 0 failed/) || log.contains('Server thread/ERROR')) {
+                throw new GradleException('Server checks failed; see build/server-checks/run/logs/latest.log')
+            }
         }
     }
 }

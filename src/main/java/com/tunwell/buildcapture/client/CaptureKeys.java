@@ -65,6 +65,10 @@ public final class CaptureKeys {
     // preview, so every obvious modifier was already spoken for.
     public static final KeyBinding WHEEL_VERTICAL = new KeyBinding(
             "key.buildcapture.wheel_vertical", GLFW.GLFW_KEY_V, CATEGORY);
+    public static final KeyBinding BLUEPRINT = new KeyBinding(
+            "key.buildcapture.blueprint", GLFW.GLFW_KEY_B, CATEGORY);
+    public static final KeyBinding AUTO_LAYER = new KeyBinding(
+            "key.buildcapture.auto_layer", GLFW.GLFW_KEY_HOME, CATEGORY);
 
     private CaptureKeys() {
     }
@@ -85,6 +89,8 @@ public final class CaptureKeys {
             ClientRegistry.registerKeyBinding(PREVIEW_UP);
             ClientRegistry.registerKeyBinding(PREVIEW_DOWN);
             ClientRegistry.registerKeyBinding(WHEEL_VERTICAL);
+            ClientRegistry.registerKeyBinding(BLUEPRINT);
+            ClientRegistry.registerKeyBinding(AUTO_LAYER);
             moveWheelOffSprint();
             ClientDropHandler.install();
         });

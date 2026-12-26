@@ -1,6 +1,7 @@
 package com.tunwell.buildcapture.client;
 
 import com.tunwell.buildcapture.BuildCapture;
+import com.tunwell.buildcapture.core.LayerProgress.State;
 import com.mojang.blaze3d.matrix.MatrixStack;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
@@ -60,10 +61,12 @@ public final class CaptureBoxRenderer {
         boolean hasBox = first != null && second != null;
         boolean hasPreview = PlacementPreview.active()
                 && PlacementPreview.origin() != null;
-        if (!hasPreview || PlacementPreview.ghost() == null) {
+        LiveBlueprint plan = LiveBlueprint.current();
+        boolean hasPlan = plan != null && !hasPreview && !minecraft.options.hideGui;
+        if (hasPlan ? plan.slice == null : !hasPreview || PlacementPreview.ghost() == null) {
             GhostRenderer.release();
         }
-        if (!hasBox && !hasPreview) {
+        if (!hasBox && !hasPreview && !hasPlan) {
             return;
         }
 
@@ -117,6 +120,8 @@ public final class CaptureBoxRenderer {
 
         if (hasPreview) {
             drawPreview(matrixStack, buffer, tessellator);
+        } else if (hasPlan && plan.layer >= 0) {
+            drawBlueprint(matrixStack, buffer, tessellator, plan);
         }
 
         RenderSystem.lineWidth(1.0F);
@@ -126,6 +131,45 @@ public final class CaptureBoxRenderer {
         RenderSystem.disableBlend();
         RenderSystem.enableTexture();
         matrixStack.popPose();
+    }
+
+    private static void drawBlueprint(MatrixStack stack, BufferBuilder buffer,
+                                      Tessellator tessellator, LiveBlueprint plan) {
+        if (plan.slice != null) {
+            GhostRenderer.draw(stack, plan.slice, plan.origin);
+        }
+        RenderSystem.disableDepthTest();
+        buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+        for (int index : plan.visible) {
+            State state = plan.progress.state(index);
+            if (state == State.WRONG || state == State.TURN) {
+                BlockPos pos = plan.position(index);
+                drawFaces(stack, buffer, pos, pos, 1.0F, state == State.TURN ? 0.62F : 0.1F, 0.06F, 0.18F);
+            }
+        }
+        tessellator.end();
+
+        RenderSystem.enableDepthTest();
+        RenderSystem.lineWidth(1.0F);
+        buffer.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
+        for (int index : plan.visible) {
+            BlockPos pos = plan.position(index);
+            State state = plan.progress.state(index);
+            if (state == State.MISSING) {
+                drawBox(stack, buffer, pos, pos, 0.19F, 0.82F, 0.94F);
+            } else {
+                drawBox(stack, buffer, pos, pos, 1.0F, state == State.TURN ? 0.75F : 0.15F, 0.12F);
+            }
+        }
+        tessellator.end();
+        if (plan.target >= 0) {
+            BlockPos pos = plan.position(plan.target);
+            RenderSystem.disableDepthTest();
+            RenderSystem.lineWidth(2.5F);
+            buffer.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
+            drawBox(stack, buffer, pos, pos, 1.0F, 1.0F, 1.0F);
+            tessellator.end();
+        }
     }
 
     /** Footprint of the structure about to be placed, green when it fits the world. */
@@ -140,9 +184,10 @@ public final class CaptureBoxRenderer {
         BlockPos max = origin.offset(size[0] - 1, size[1] - 1, size[2] - 1);
 
         boolean outside = PlacementPreview.outsideWorld();
-        float red = outside ? 1.0F : 0.35F;
-        float green = outside ? 0.35F : 0.95F;
-        float blue = outside ? 0.35F : 0.55F;
+        boolean plan = PlacementPreview.blueprint();
+        float red = outside ? 1.0F : plan ? 0.19F : 0.35F;
+        float green = outside ? 0.35F : plan ? 0.82F : 0.95F;
+        float blue = outside ? 0.35F : plan ? 1.0F : 0.55F;
 
         RenderSystem.enableDepthTest();
         buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);

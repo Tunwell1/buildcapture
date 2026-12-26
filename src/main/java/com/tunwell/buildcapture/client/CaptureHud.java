@@ -51,10 +51,21 @@ public final class CaptureHud {
         }
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.screen != null || minecraft.options.hideGui
-                || minecraft.options.renderDebug || PlacementPreview.active()) {
+                || minecraft.options.renderDebug) {
+            return;
+        }
+        if (PlacementPreview.active()) {
+            if (PlacementPreview.blueprint()) {
+                draw(event.getMatrixStack(), minecraft, java.util.Collections.singletonList(new Line(
+                        new TranslationTextComponent("buildcapture.plan.pin", key(CaptureKeys.SAVE)), 0x5DE8FF)));
+            }
             return;
         }
         if (!CaptureKeys.FACE_EDIT.isDown()) {
+            LiveBlueprint plan = LiveBlueprint.current();
+            if (plan != null) {
+                BlueprintScreen.hud(event.getMatrixStack(), minecraft, plan);
+            }
             return;
         }
         draw(event.getMatrixStack(), minecraft, lines());

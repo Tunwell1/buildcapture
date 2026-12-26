@@ -119,7 +119,18 @@ public final class PlacementController {
         boolean right = CaptureKeys.PREVIEW_RIGHT.consumeClick();
         boolean up = CaptureKeys.PREVIEW_UP.consumeClick();
         boolean down = CaptureKeys.PREVIEW_DOWN.consumeClick();
+        boolean manage = CaptureKeys.BLUEPRINT.consumeClick();
+        boolean auto = CaptureKeys.AUTO_LAYER.consumeClick();
 
+        LiveBlueprint plan = LiveBlueprint.current();
+        if (plan != null && !PlacementPreview.active() && minecraft.screen == null) {
+            if (manage) {
+                minecraft.setScreen(new BlueprintScreen(null, plan));
+            } else if (auto || ((up || down) && !CaptureKeys.FACE_EDIT.isDown())) {
+                plan.step(auto ? 0 : up ? 1 : -1);
+            }
+            return;
+        }
         if (!PlacementPreview.active() || minecraft.screen != null) {
             return;
         }
@@ -166,6 +177,8 @@ public final class PlacementController {
         drain(CaptureKeys.PREVIEW_RIGHT);
         drain(CaptureKeys.PREVIEW_UP);
         drain(CaptureKeys.PREVIEW_DOWN);
+        drain(CaptureKeys.BLUEPRINT);
+        drain(CaptureKeys.AUTO_LAYER);
     }
 
     private static void drain(KeyBinding binding) {

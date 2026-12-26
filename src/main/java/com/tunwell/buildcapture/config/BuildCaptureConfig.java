@@ -9,6 +9,7 @@ public final class BuildCaptureConfig {
     public static final ForgeConfigSpec.BooleanValue CAPTURE_CLEAR_AFTER_SAVE;
     public static final ForgeConfigSpec.IntValue CAPTURE_IMPORT_MAX_MB;
     public static final ForgeConfigSpec.IntValue CAPTURE_PREVIEW_MAX_BLOCKS;
+    public static final ForgeConfigSpec.IntValue CAPTURE_UNDO_MAX_BLOCKS;
     public static final ForgeConfigSpec.BooleanValue CAPTURE_PREVIEW_TRANSLUCENT;
 
     static {
@@ -35,6 +36,10 @@ public final class BuildCaptureConfig {
                         "the default is the ceiling because rendering is cached. Lower it on",
                         "weak clients if a very large preview still stutters or runs out of memory.")
                 .defineInRange("previewMaxBlocks", 150_000, 1_000, 150_000);
+        CAPTURE_UNDO_MAX_BLOCKS = builder
+                .comment("Changed blocks held in memory per online player for /capture unplace.",
+                        "Larger placements still work but cannot be undone.")
+                .defineInRange("undoMaxBlocks", 150_000, 1, 1_000_000);
         CAPTURE_PREVIEW_TRANSLUCENT = builder
                 .comment("Draw the placement preview as translucent block models.",
                         "Turn this off for a solid preview; the geometry cost is cached either way,",

@@ -1,0 +1,178 @@
+package com.tunwell.buildcapture.capture;
+
+import com.tunwell.buildcapture.BuildCapture;
+import com.tunwell.buildcapture.config.BuildCaptureConfig;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.ServerPlayerEntity;
+import net.minecraft.inventory.IClearable;
+import net.minecraft.nbt.CompoundNBT;
+import net.minecraft.util.RegistryKey;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.IWorldReader;
+import net.minecraft.world.World;
+import net.minecraft.world.gen.feature.template.BlockIgnoreStructureProcessor;
+import net.minecraft.world.gen.feature.template.PlacementSettings;
+import net.minecraft.world.gen.feature.template.Template;
+import net.minecraft.world.server.ServerWorld;
+import net.minecraftforge.common.util.BlockSnapshot;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.server.FMLServerStoppedEvent;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** One terrain edit per connected player. The processor sees the actual rotated
+ * palette before vanilla writes its first block, including sparse templates. */
+@Mod.EventBusSubscriber(modid = BuildCapture.MOD_ID)
+public final class PlacementUndo extends BlockIgnoreStructureProcessor {
+    public enum Status { RESTORED, NOTHING, DIMENSION, CONFLICT }
+
+    private static final Map<UUID, PlacementUndo> LAST = new HashMap<>();
+    private static final ThreadLocal<PlacementUndo> ACTIVE = new ThreadLocal<>();
+    private final RegistryKey<World> dimension;
+    private final boolean skipAir;
+    private final int limit = BuildCaptureConfig.CAPTURE_UNDO_MAX_BLOCKS.get();
+    private final List<BlockSnapshot> before = new ArrayList<>();
+    private final List<BlockSnapshot> after = new ArrayList<>();
+    private final List<UUID> spawned = new ArrayList<>();
+    private final String spawnTag = "bc_" + UUID.randomUUID();
+    private boolean overflow;
+
+    private PlacementUndo(ServerWorld world, boolean skipAir) {
+        super(Collections.emptyList());
+        this.dimension = world.dimension();
+        this.skipAir = skipAir;
+    }
+
+    static StructureActions.PlaceStatus place(ServerPlayerEntity player, Template template,
+                                              BlockPos pos, PlacementSettings settings, boolean skipAir) {
+        ServerWorld world = player.getLevel();
+        PlacementUndo edit = new PlacementUndo(world, skipAir);
+        settings.addProcessor(edit);
+        ACTIVE.set(edit);
+        try {
+            if (!template.placeInWorld(world, pos, pos, settings, world.random, 2)) {
+                return StructureActions.PlaceStatus.UNREADABLE;
+            }
+        } finally {
+            ACTIVE.remove();
+        }
+        if (edit.overflow) {
+            LAST.remove(player.getUUID());
+            return StructureActions.PlaceStatus.PLACED_NO_UNDO;
+        }
+        for (BlockSnapshot block : edit.before) {
+            edit.after.add(BlockSnapshot.create(edit.dimension, world, block.getPos()));
+        }
+        LAST.put(player.getUUID(), edit);
+        return StructureActions.PlaceStatus.PLACED;
+    }
+
+    @Override
+    @Nullable
+    public Template.BlockInfo process(IWorldReader reader, BlockPos origin, BlockPos pivot,
+                                      Template.BlockInfo raw, Template.BlockInfo block,
+                                      PlacementSettings settings, @Nullable Template template) {
+        if (block.state.getBlock() == Blocks.STRUCTURE_VOID || (skipAir && block.state.isAir())) {
+            return null;
+        }
+        ServerWorld world = (ServerWorld) reader;
+        if (!overflow && (block.nbt != null
+                || world.getBlockState(block.pos) != block.state.rotate(settings.getRotation()))) {
+            if (before.size() >= limit) {
+                overflow = true;
+                before.clear();
+            } else {
+                before.add(BlockSnapshot.create(dimension, world, block.pos));
+            }
+        }
+        // Vanilla clears the old inventory before replacing it only for entries
+        // carrying NBT. Otherwise the contents drop and undo duplicates them.
+        if (block.nbt == null && !block.state.hasTileEntity() && world.getBlockEntity(block.pos) != null) {
+            return new Template.BlockInfo(block.pos, block.state, new CompoundNBT());
+        }
+        return block;
+    }
+
+    @Override
+    public Template.EntityInfo processEntity(IWorldReader world, BlockPos seed, Template.EntityInfo raw,
+                                              Template.EntityInfo entity, PlacementSettings settings,
+                                              Template template) {
+        // The template loader replaces UUIDs. Mark only these entities, never
+        // unrelated mobs that happen to enter the area during placement.
+        CompoundNBT nbt = entity.nbt.copy();
+        CompoundNBT data = nbt.getCompound("ForgeData");
+        data.putBoolean(spawnTag, true);
+        nbt.put("ForgeData", data);
+        return new Template.EntityInfo(entity.pos, entity.blockPos, nbt);
+    }
+
+    @SubscribeEvent
+    public static void onSpawn(EntityJoinWorldEvent event) {
+        PlacementUndo edit = ACTIVE.get();
+        if (edit != null && event.getEntity().getPersistentData().contains(edit.spawnTag)) {
+            event.getEntity().getPersistentData().remove(edit.spawnTag);
+            edit.spawned.add(event.getEntity().getUUID());
+        }
+    }
+
+    public static boolean available(ServerPlayerEntity player) {
+        return LAST.containsKey(player.getUUID());
+    }
+
+    public static Status undo(ServerPlayerEntity player) {
+        PlacementUndo edit = LAST.get(player.getUUID());
+        if (edit == null) {
+            return Status.NOTHING;
+        }
+        ServerWorld world = player.getLevel();
+        if (!edit.dimension.equals(world.dimension())) {
+            return Status.DIMENSION;
+        }
+        for (BlockSnapshot expected : edit.after) {
+            if (!expected.equals(BlockSnapshot.create(edit.dimension, world, expected.getPos()))) {
+                return Status.CONFLICT;
+            }
+        }
+        for (UUID uuid : edit.spawned) {
+            Entity entity = world.getEntity(uuid);
+            if (entity != null) {
+                entity.remove();
+            }
+        }
+        // Place the entire old shape before reloading block entities. Suppress
+        // shape updates while adjacent halves of a door/bed are still missing.
+        for (BlockSnapshot old : edit.before) {
+            IClearable.tryClear(world.getBlockEntity(old.getPos()));
+            world.setBlock(old.getPos(), old.getReplacedBlock(), 2 | 16);
+        }
+        for (BlockSnapshot old : edit.before) {
+            if (old.getNbt() != null) {
+                old.restore(true, false);
+            }
+        }
+        LAST.remove(player.getUUID());
+        return Status.RESTORED;
+    }
+
+    @SubscribeEvent
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getPlayer() instanceof ServerPlayerEntity) {
+            LAST.remove(event.getPlayer().getUUID());
+        }
+    }
+
+    @SubscribeEvent
+    public static void stop(FMLServerStoppedEvent event) {
+        LAST.clear();
+    }
+}

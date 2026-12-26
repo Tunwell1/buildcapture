@@ -1,0 +1,330 @@
+package com.tunwell.buildcapture;
+
+import com.mojang.authlib.GameProfile;
+import com.tunwell.buildcapture.capture.*;
+import com.tunwell.buildcapture.config.BuildCaptureConfig;
+import com.tunwell.buildcapture.template.TemplateExport;
+import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.item.ArmorStandEntity;
+import net.minecraft.entity.item.ItemEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.tileentity.ChestTileEntity;
+import net.minecraft.util.Direction;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.server.ServerWorld;
+import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.server.FMLServerStartedEvent;
+import java.nio.channels.FileChannel;
+import java.nio.file.*;
+import java.util.*;
+
+/** End-to-end checks invoked with runServer -PserverChecks in a disposable world. */
+@Mod.EventBusSubscriber(modid = BuildCapture.MOD_ID)
+public final class ServerProbe {
+    private final MinecraftServer server;
+    private final ServerWorld world;
+    private final FakePlayer alice, bob;
+    private final BlockPos start = new BlockPos(0, 180, 0);
+    private final BlockPos target = new BlockPos(15, 180, 15);
+    private final String folder = "probe_" + System.nanoTime() + "/";
+    private int ok, failed;
+
+    @SubscribeEvent
+    public static void start(FMLServerStartedEvent event) {
+        if (!Boolean.getBoolean("buildcapture.probe")) return;
+        MinecraftServer server = event.getServer();
+        try {
+            Path root = Paths.get("").toAbsolutePath().normalize();
+            if (!root.endsWith(Paths.get("server-checks", "run")) ||
+                    !StructureLibrary.root().toAbsolutePath().normalize().startsWith(root) ||
+                    !CaptureExporter.datapackDir(server).toAbsolutePath().normalize().startsWith(root))
+                throw new AssertionError("Non-isolated test folders");
+            ServerProbe suite = new ServerProbe(server);
+            suite.run();
+            BuildCapture.LOGGER.info("PROBE Completed: {} passed, {} failed", suite.ok, suite.failed);
+        } catch (Throwable t) {
+            BuildCapture.LOGGER.error("PROBE crashed", t);
+        } finally {
+            server.halt(false);
+        }
+    }
+
+    ServerProbe(MinecraftServer server) {
+        this.server = server;
+        this.world = server.overworld();
+        alice = new FakePlayer(world, new GameProfile(UUID.randomUUID(), "Alice")) {
+            @Override public BlockPos blockPosition() { return target.north(2).above(); }
+            @Override public Direction getDirection() { return Direction.SOUTH; }
+        };
+        bob = new FakePlayer(world, new GameProfile(UUID.randomUUID(), "Bob"));
+        // Both FakePlayers share a dummy network manager. Give it an in-memory channel.
+        new EmbeddedChannel(alice.connection.connection);
+        for (int x = 0; x < 10; x++) {
+            world.setBlockAndUpdate(start.offset(x, 0, 0), Blocks.GOLD_BLOCK.defaultBlockState());
+        }
+    }
+
+    private ResourceLocation id(String name) {
+        return new ResourceLocation(BuildCapture.MOD_ID, folder + name);
+    }
+
+    private Path data(ResourceLocation id) {
+        return CaptureExporter.datapackPath(server, id);
+    }
+
+    private Path lib(ResourceLocation id) {
+        return StructureLibrary.path(id);
+    }
+
+    private int command(FakePlayer p, String cmd) throws Exception {
+        return server.getCommands().getDispatcher().execute("capture " + cmd,
+                p.createCommandSourceStack().withPermission(2));
+    }
+
+    private void save(FakePlayer p, ResourceLocation id, int width) throws Exception {
+        CaptureSelection.setBounds(p, start, start.offset(width - 1, 0, 0));
+        if (command(p, "save " + id) != 1 || width(data(id)) != width || width(lib(id)) != width)
+            throw new AssertionError("Save setup failed: " + id);
+    }
+    private int width(Path p) {
+        return Files.isRegularFile(p) ? StructureCatalog.sizeOf(p).getX() : -1;
+    }
+
+    private void check(boolean passed, String description) {
+        if (passed) ok++; else failed++;
+        BuildCapture.LOGGER.info("PROBE {} {}", passed ? "PASS" : "FAIL", description);
+    }
+    private void checkUndo(String name, FakePlayer p, ResourceLocation id, int expected, int width) throws Exception {
+        int result = command(p, "undo");
+        int w = width(data(id)), l = width(lib(id));
+        check(result == expected && w == width && l == width,
+            name + ": result=" + result + ", world=" + w + ", library=" + l + " (expected: " + expected + ", " + width + ", " + width + ")");
+    }
+
+    private void run() throws Exception {
+        ResourceLocation id = id("basic");
+        save(alice, id, 2);
+        checkUndo("first-save undo", alice, id, 1, -1);
+        checkUndo("repeat undo", alice, id, 0, -1);
+        save(alice, id, 2);
+        save(alice, id, 3);
+        checkUndo("overwrite undo", alice, id, 1, 2);
+        check(TemplateExport.load(server, id).getSize().getX() == 2, "cache after undo");
+        StructureActions.delete(alice, id);
+        checkUndo("delete undo", alice, id, 1, 2);
+
+        id = id("world_backup");
+        save(alice, id, 2);
+        save(alice, id, 3);
+        Files.delete(CaptureSelection.last(alice).backup());
+        checkUndo("missing world backup", alice, id, 0, 3);
+
+        id = id("library_backup");
+        save(alice, id, 2);
+        save(alice, id, 3);
+        Files.delete(CaptureSelection.last(alice).libraryBackup());
+        checkUndo("missing library backup", alice, id, 0, 3);
+
+        id = id("multiplayer");
+        save(alice, id, 2);
+        save(bob, id, 5);
+        checkUndo("Alice undo after Bob saved", alice, id, 0, 5);
+
+        id = id("recreated");
+        save(alice, id, 2);
+        StructureActions.delete(alice, id);
+        save(bob, id, 6);
+        checkUndo("Alice undo after Bob recreated", alice, id, 0, 6);
+
+        id = id("copies");
+        save(alice, id, 2);
+        ResourceLocation other = id("other");
+        save(bob, other, 7);
+        Files.copy(lib(other), lib(id), StandardCopyOption.REPLACE_EXISTING);
+        ResourceLocation expected = id;
+        StructureCatalog.Entry row = StructureCatalog.scan(server).stream()
+                .filter(entry -> entry.id().equals(expected)).findFirst().orElseThrow(AssertionError::new);
+        int preview = TemplateExport.load(server, id).getSize().getX();
+        check(row.size().getX() == preview && row.bytes() == Files.size(data(id)),
+              "catalog width=" + row.size().getX() + ", preview source width=" + preview);
+        Files.delete(data(id));
+        StructureActions.delete(alice, id);
+        CaptureUndo.Result result = CaptureUndo.undo(alice);
+        check(result.status() == CaptureUndo.Status.RESTORED && width(lib(id)) == 7 && !Files.exists(data(id)),
+              "library-only delete undo: status=" + result.status() + ", library=" + width(lib(id)));
+
+        id = id("library_changed");
+        save(alice, id, 3);
+        Files.copy(lib(other), lib(id), StandardCopyOption.REPLACE_EXISTING);
+        int undo = command(alice, "undo");
+        check(undo == 0 && width(data(id)) == 3 && width(lib(id)) == 7, "other world changed only the library");
+
+        id = id("backup_changed");
+        save(alice, id, 4);
+        save(alice, id, 5);
+        Path backup = CaptureSelection.last(alice).libraryBackup();
+        java.nio.file.attribute.FileTime timestamp = Files.getLastModifiedTime(backup);
+        byte[] buf = Files.readAllBytes(backup);
+        buf[buf.length / 2] ^= 1;
+        Files.write(backup, buf);
+        Files.setLastModifiedTime(backup, timestamp);
+        checkUndo("backup damaged with same size and date", alice, id, 0, 5);
+
+        id = id("legacy");
+        save(alice, id, 4);
+        alice.getPersistentData().remove("bc_capture_last_revision");
+        checkUndo("unverifiable pre-upgrade history", alice, id, 0, 4);
+
+        id = id("imported");
+        buf = Files.readAllBytes(lib(other));
+        StructureImporter.start(alice, id.getPath() + ".nbt", buf.length);
+        StructureImporter.chunk(alice, 0, buf);
+        StructureImporter.finish(alice);
+        check(width(data(id)) == 7 && width(lib(id)) == 7, "chunk import");
+        checkUndo("import undo", alice, id, 1, -1);
+
+        id = id("restore_only_world");
+        save(alice, id, 4);
+        Files.delete(lib(id));
+        save(alice, id, 8);
+        undo = command(alice, "undo");
+        check(undo == 1 && width(data(id)) == 4 && !Files.exists(lib(id)), "world overwrite with new library copy");
+        BlockPos dest = new BlockPos(20, 91, 20);
+        for (int i = 0; i < 9; i++) world.setBlockAndUpdate(dest.offset(i,0,0), Blocks.AIR.defaultBlockState());
+        check(StructureActions.place(alice, id, 0, dest, false) == StructureActions.PlaceStatus.PLACED
+                && world.getBlockState(dest.offset(3,0,0)).getBlock() == Blocks.GOLD_BLOCK
+                && world.getBlockState(dest.offset(4,0,0)).isAir(), "placement after undo uses restored version");
+
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            id = id("locked");
+            save(alice, id, 2);
+            save(alice, id, 8);
+            OpenOption preventDelete = (OpenOption) Class.forName("com.sun.nio.file.ExtendedOpenOption")
+                    .getField("NOSHARE_DELETE").get(null);
+            try (FileChannel lock = FileChannel.open(lib(id), StandardOpenOption.READ, preventDelete)) {
+                StructureActions.delete(alice, id);
+                check(width(data(id)) == 8 && width(lib(id)) == 8, "locked library prevents partial delete");
+                checkUndo("library locked during second write", alice, id, 0, 8);
+            }
+            checkUndo("retry after unlocking library", alice, id, 1, 2);
+        }
+        history();
+        placements();
+        try (java.util.stream.Stream<Path> files = Files.walk(Paths.get("."))) {
+            check(files.noneMatch(p -> p.getFileName().toString().matches("(restore|undo)-.*\\.tmp")),
+                    "transaction temp files cleaned");
+        }
+    }
+
+    private void history() throws Exception {
+        ResourceLocation id = id("history");
+        for (int i = 1; i <= 23; i++) {
+            save(alice, id, (i - 1) % 10 + 1);
+        }
+        List<String> versions = CaptureBackups.versions(server, id, false);
+        List<String> library = CaptureBackups.versions(server, id, true);
+        check(versions.size() == 20 && library.size() == 20 && command(alice, "history " + id) == 40,
+                "20 versions per folder via command");
+        String oldest = versions.get(19);
+        String restore = "restore " + id + " ";
+        check(command(alice, restore + versions.get(0)) == 1 && width(data(id)) == 2
+                && width(lib(id)) == 2 && TemplateExport.load(server, id).getSize().getX() == 2,
+                "history restore updates world, library and cache");
+        checkUndo("undo a version restore", alice, id, 1, 3);
+        check(command(alice, restore + oldest) == 0 && width(data(id)) == 3,
+                "expired selection is rejected instead of shifting to another version");
+        String last = CaptureBackups.versions(server, id, false).get(19);
+        check(command(alice, restore + last) == 1 && width(data(id)) == 4 && width(lib(id)) == 4,
+                "oldest version survives the backup made during restore");
+        StructureActions.delete(alice, id);
+        check(command(alice, restore + library.get(0)) == 1 && width(data(id)) == 2 && width(lib(id)) == 2,
+                "library history recovers a deleted capture");
+        check(command(alice, restore + "unknown") == 0 && width(data(id)) == 2,
+                "unknown history token does not change current version");
+        save(alice, id, 5);
+        Files.write(CaptureSelection.last(alice).backup(), new byte[]{1, 2, 3});
+        check(command(alice, restore + CaptureBackups.versions(server, id, false).get(0)) == 0
+                && width(data(id)) == 5 && width(lib(id)) == 5, "unreadable version refused");
+    }
+
+    private void placements() throws Exception {
+        ResourceLocation id = id("air");
+        world.setBlockAndUpdate(start.east(), Blocks.AIR.defaultBlockState());
+        save(alice, id, 3);
+        for (int rotation : new int[]{0, 90, 180, 270}) {
+            boolean turns = rotation == 90 || rotation == 270;
+            BlockPos middle = turns ? target.south() : target.east();
+            BlockPos end = turns ? target.south(2) : target.east(2);
+            world.setBlockAndUpdate(target, Blocks.STONE.defaultBlockState());
+            world.setBlockAndUpdate(middle, Blocks.EMERALD_BLOCK.defaultBlockState());
+            world.setBlockAndUpdate(end, Blocks.DIAMOND_BLOCK.defaultBlockState());
+            String place = "place " + id + (rotation == 0 ? "" : " " + rotation);
+            check(command(alice, place + " noair") == 1
+                    && world.getBlockState(target).is(Blocks.GOLD_BLOCK)
+                    && world.getBlockState(middle).is(Blocks.EMERALD_BLOCK)
+                    && world.getBlockState(end).is(Blocks.GOLD_BLOCK), "noair rotation " + rotation);
+            world.setBlockAndUpdate(middle, Blocks.IRON_BLOCK.defaultBlockState());
+            check(command(alice, "unplace") == 1 && world.getBlockState(target).is(Blocks.STONE)
+                    && world.getBlockState(middle).is(Blocks.IRON_BLOCK)
+                    && world.getBlockState(end).is(Blocks.DIAMOND_BLOCK), "sparse undo " + rotation);
+            check(command(alice, place) == 1 && world.getBlockState(middle).isAir()
+                    && command(alice, "unplace") == 1 && world.getBlockState(middle).is(Blocks.IRON_BLOCK),
+                    "default air replacement and recovery " + rotation);
+        }
+        check(command(alice, "unplace") == 0 && command(bob, "unplace") == 0, "single use, separate players");
+        world.setBlockAndUpdate(target, Blocks.CHEST.defaultBlockState());
+        ChestTileEntity chest = (ChestTileEntity) world.getBlockEntity(target);
+        chest.setItem(0, new ItemStack(Items.DIAMOND, 8));
+        command(alice, "place " + id);
+        check(command(bob, "unplace") == 0 && PlacementUndo.available(alice), "other player cannot undo placement");
+        check(world.getEntitiesOfClass(ItemEntity.class, new AxisAlignedBB(target)).isEmpty(),
+                "no duplicate inventory drops on placement");
+        world.setBlockAndUpdate(target.east(2), Blocks.COAL_BLOCK.defaultBlockState());
+        check(command(alice, "unplace") == 0 && world.getBlockState(target).is(Blocks.GOLD_BLOCK)
+                && world.getBlockState(target.east(2)).is(Blocks.COAL_BLOCK), "conflict blocks the entire terrain undo");
+        world.setBlockAndUpdate(target.east(2), Blocks.GOLD_BLOCK.defaultBlockState());
+        check(command(alice, "unplace") == 1 && world.getBlockEntity(target) instanceof ChestTileEntity
+                && ((ChestTileEntity) world.getBlockEntity(target)).getItem(0).getCount() == 8,
+                "tile entity inventory recovered");
+        checkUndo("file undo independent of terrain", alice, id, 1, -1);
+        ResourceLocation storage = id("storage");
+        CaptureSelection.setBounds(alice, target, target);
+        command(alice, "save " + storage);
+        BlockPos container = target.south(5);
+        world.setBlockAndUpdate(container, Blocks.STONE.defaultBlockState());
+        StructureActions.place(alice, storage, 0, container, false);
+        ChestTileEntity copy = (ChestTileEntity) world.getBlockEntity(container);
+        copy.setItem(0, new ItemStack(Items.DIAMOND, 7));
+        check(command(alice, "unplace") == 0 && copy.getItem(0).getCount() == 7,
+                "inventory edits prevent rollback even with an identical block state");
+        copy.setItem(0, new ItemStack(Items.DIAMOND, 8));
+        check(command(alice, "unplace") == 1 && world.getBlockState(container).is(Blocks.STONE),
+                "retry after restoring inventory contents");
+        world.setBlockAndUpdate(target, Blocks.STONE.defaultBlockState());
+        world.setBlockAndUpdate(target.east(2), Blocks.STONE.defaultBlockState());
+        ArmorStandEntity stand = new ArmorStandEntity(world, 0.5, 181, 0.5);
+        world.addFreshEntity(stand);
+        CaptureSelection.setBounds(alice, start, start.above().east(2));
+        command(alice, "save " + id);
+        command(alice, "place " + id + " noair");
+        AxisAlignedBB box = new AxisAlignedBB(target.above()).inflate(0.25);
+        List<ArmorStandEntity> copies = world.getEntitiesOfClass(ArmorStandEntity.class, box);
+        check(copies.size() == 1 && command(alice, "unplace") == 1 && copies.get(0).removed && !stand.removed,
+                "only the spawned copy is removed");
+        stand.remove();
+        BuildCaptureConfig.CAPTURE_UNDO_MAX_BLOCKS.set(1);
+        try {
+            check(StructureActions.place(alice, id, 0, target, true) == StructureActions.PlaceStatus.PLACED_NO_UNDO
+                    && !PlacementUndo.available(alice), "over-limit placement has no partial undo");
+        } finally {
+            BuildCaptureConfig.CAPTURE_UNDO_MAX_BLOCKS.set(150_000);
+        }
+    }
+}
