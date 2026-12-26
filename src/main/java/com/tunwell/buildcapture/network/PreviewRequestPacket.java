@@ -11,17 +11,24 @@ import java.util.function.Supplier;
 /** Asks the server for the block list of a structure so it can be ghosted. */
 public final class PreviewRequestPacket {
     private final String id;
+    private final int thumbnail;
 
     public PreviewRequestPacket(String id) {
+        this(id, 0);
+    }
+
+    public PreviewRequestPacket(String id, int thumbnail) {
         this.id = id;
+        this.thumbnail = thumbnail;
     }
 
     public static void encode(PreviewRequestPacket message, PacketBuffer buffer) {
         buffer.writeUtf(message.id, 256);
+        buffer.writeVarInt(message.thumbnail);
     }
 
     public static PreviewRequestPacket decode(PacketBuffer buffer) {
-        return new PreviewRequestPacket(buffer.readUtf(256));
+        return new PreviewRequestPacket(buffer.readUtf(256), buffer.readVarInt());
     }
 
     public void handle(Supplier<NetworkEvent.Context> supplier) {
@@ -33,7 +40,8 @@ public final class PreviewRequestPacket {
         }
         context.enqueueWork(() -> {
             if (player.hasPermissions(2)) {
-                StructureActions.sendPreview(player, ResourceLocation.tryParse(id));
+                if (thumbnail == 0) StructureActions.sendPreview(player, ResourceLocation.tryParse(id));
+                else StructureActions.sendThumbnail(player, ResourceLocation.tryParse(id), thumbnail);
             }
         });
         context.setPacketHandled(true);

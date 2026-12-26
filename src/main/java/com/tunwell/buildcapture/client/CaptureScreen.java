@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.tunwell.buildcapture.capture.StructureCatalog;
 import com.tunwell.buildcapture.network.ModNetwork;
 import com.tunwell.buildcapture.network.StructureActionPacket;
+import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
@@ -16,6 +17,7 @@ import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.vector.Matrix4f;
 import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.StringTextComponent;
 import net.minecraft.util.text.TranslationTextComponent;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -27,8 +29,10 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * The structure browser: search, place with a preview, import an .nbt file,
@@ -36,17 +40,22 @@ import java.util.Locale;
  */
 @OnlyIn(Dist.CLIENT)
 public final class CaptureScreen extends Screen {
-    private static final int PANEL_WIDTH = 320;
-    private static final int PANEL_HEIGHT = 262;
+    private static final int PANEL_WIDTH = 468;
+    private static final int PANEL_HEIGHT = 374;
     private static final int ROW_HEIGHT = 18;
-    private static final int BG = 0xF00E0E0E;
-    private static final int BORDER = 0xFF3C3C3C;
+    private static final int BG = 0xF5111D29;
+    private static final int BORDER = 0xFF354F60;
     private static final int ROW_HOVER = 0x30FFFFFF;
     private static final int ROW_SELECTED = 0x604A90D9;
     private static final int TEXT = 0xFFFFFF;
     private static final int TEXT_DIM = 0xA0A0A0;
 
     private final List<StructureCatalog.Entry> rows = new ArrayList<>();
+    private final Map<Block, Block> changes = new HashMap<>();
+    private static boolean grid = true;
+    private int columns;
+    private int cellHeight;
+    private Button paletteButton;
 
     private TextFieldWidget searchField;
     private Button placeButton;
@@ -73,6 +82,7 @@ public final class CaptureScreen extends Screen {
     private String filter = "";
     private int scroll;
     private int appliedVersion = -1;
+    private boolean requested;
     @Nullable
     private String selectedId;
     private int rotationSteps;
@@ -93,7 +103,7 @@ public final class CaptureScreen extends Screen {
 
     @Override
     protected void init() {
-        panelWidth = Math.min(this.width - 8, Math.max(300, PANEL_WIDTH));
+        panelWidth = Math.min(this.width - 8, PANEL_WIDTH);
         panelHeight = Math.min(this.height - 8, PANEL_HEIGHT);
         left = (this.width - panelWidth) / 2;
         top = (this.height - panelHeight) / 2;
@@ -108,23 +118,35 @@ public final class CaptureScreen extends Screen {
         int middle = bottom2 - 20;
         int bottom1 = middle - 20;
         listHeight = Math.max(ROW_HEIGHT, bottom1 - 6 - listTop);
-        visibleRows = listHeight / ROW_HEIGHT;
+        layoutEntries();
 
-        int searchWidth = inner - 164;
+        int searchWidth = inner - 222;
         searchField = new TextFieldWidget(this.font, left + 8, top + 18, searchWidth, 18,
                 new TranslationTextComponent("buildcapture.capture.gui.search"));
         searchField.setMaxLength(64);
         searchField.setValue(filter);
+        searchField.setSuggestion(filter.isEmpty() ? new TranslationTextComponent("buildcapture.capture.gui.search").getString() : null);
         searchField.setResponder(text -> {
             filter = text == null ? "" : text;
+            searchField.setSuggestion(filter.isEmpty() ? new TranslationTextComponent("buildcapture.capture.gui.search").getString() : null);
             scroll = 0;
             rebuild();
         });
         addButton(searchField);
 
-        addButton(new Button(listLeft + searchWidth + 6, top + 18, 70, 18,
+        addButton(new Button(listLeft + searchWidth + 6, top + 18, 54, 18, viewLabel(), button -> {
+            grid = !grid;
+            layoutEntries();
+            scroll = Math.max(0, rows.indexOf(selected()) / columns);
+            clampScroll();
+            button.setMessage(viewLabel());
+        }));
+        addButton(new Button(listLeft + searchWidth + 64, top + 18, 70, 18,
                 new TranslationTextComponent("buildcapture.capture.gui.refresh"),
-                button -> ModNetwork.CHANNEL.sendToServer(StructureActionPacket.list())));
+                button -> {
+                    Thumbnails.clear();
+                    ModNetwork.CHANNEL.sendToServer(StructureActionPacket.list());
+                }));
         blueprintButton = addButton(new Button(listLeft + inner - 84, top + 18, 84, 18,
                 new TranslationTextComponent(LiveBlueprint.current() == null
                         ? "buildcapture.plan.start" : "buildcapture.plan.manage"), button -> {
@@ -149,9 +171,10 @@ public final class CaptureScreen extends Screen {
             skipAir = !skipAir;
             button.setMessage(airLabel());
         }));
-        deleteButton = addButton(new Button(left + 8 + (buttonWidth + 4) * 3, bottom1,
-                buttonWidth, 18, new TranslationTextComponent("buildcapture.capture.gui.delete"),
-                button -> deleteSelected()));
+        paletteButton = addButton(new Button(listLeft + (buttonWidth + 4) * 3, bottom1,
+                buttonWidth, 18, paletteLabel(), button -> {
+                    if (selectedId != null) minecraft.setScreen(new PaletteScreen(this, selectedId, changes));
+                }));
 
         int third = (inner - 8) / 3;
         historyButton = addButton(new Button(listLeft, middle, third, 18,
@@ -167,20 +190,46 @@ public final class CaptureScreen extends Screen {
                 new TranslationTextComponent("buildcapture.capture.gui.unplace"),
                 button -> ModNetwork.CHANNEL.sendToServer(StructureActionPacket.unplace())));
 
-        int closeWidth = 64;
-        importButton = addButton(new Button(listLeft, bottom2, third, 18,
+        int closeWidth = 54;
+        importButton = addButton(new Button(listLeft, bottom2, 72, 18,
                 new TranslationTextComponent("buildcapture.capture.gui.import"),
                 button -> ImportUploader.openFileDialog()));
-        folderButton = addButton(new Button(listLeft + third + 4, bottom2, inner - third - closeWidth - 8, 18,
+        folderButton = addButton(new Button(listLeft + 76, bottom2, inner - 72 - 60 - closeWidth - 12, 18,
                 new TranslationTextComponent("buildcapture.capture.gui.folder"),
                 button -> openFolder()));
+        deleteButton = addButton(new Button(listLeft + inner - closeWidth - 64, bottom2, 60, 18,
+                new TranslationTextComponent("buildcapture.capture.gui.delete"), button -> deleteSelected()));
         addButton(new Button(left + 8 + inner - closeWidth, bottom2, closeWidth, 18,
                 new TranslationTextComponent("buildcapture.capture.gui.close"),
                 button -> onClose()));
 
+        folderButton.active = isLibraryDirectory(ClientStructureList.libraryPath());
         rebuild();
         tick();
-        ModNetwork.CHANNEL.sendToServer(StructureActionPacket.list());
+        if (!requested) {
+            requested = true;
+            ModNetwork.CHANNEL.sendToServer(StructureActionPacket.list());
+        }
+    }
+
+    private void layoutEntries() {
+        columns = grid ? Math.max(1, listWidth / 89) : 1;
+        visibleRows = Math.max(1, listHeight / (grid ? 63 : ROW_HEIGHT));
+        cellHeight = grid ? listHeight / visibleRows : ROW_HEIGHT;
+    }
+
+    private ITextComponent viewLabel() {
+        return new TranslationTextComponent(grid ? "buildcapture.capture.gui.list_view" : "buildcapture.capture.gui.grid_view");
+    }
+
+    private ITextComponent paletteLabel() {
+        return new TranslationTextComponent("buildcapture.palette.title")
+                .append(changes.isEmpty() ? "" : " (" + changes.size() + ")");
+    }
+
+    void applyPalette(Map<Block, Block> replacements) {
+        changes.clear();
+        changes.putAll(replacements);
     }
 
     private ITextComponent airLabel() {
@@ -200,9 +249,18 @@ public final class CaptureScreen extends Screen {
 
     @Override
     public void tick() {
+        searchField.tick();
         if (appliedVersion != ClientStructureList.version()) {
             appliedVersion = ClientStructureList.version();
+            folderButton.active = isLibraryDirectory(ClientStructureList.libraryPath());
             rebuild();
+        }
+        if (grid) {
+            int end = Math.min(rows.size(), (scroll + visibleRows) * columns);
+            for (int i = scroll * columns; i < end; i++) {
+                StructureCatalog.Entry card = rows.get(i);
+                if (card.size().getX() > 0) Thumbnails.request(card);
+            }
         }
         if (pendingDelete != null && Util.getMillis() - pendingDeleteAt > 4000L) {
             pendingDelete = null;
@@ -211,12 +269,12 @@ public final class CaptureScreen extends Screen {
         }
         StructureCatalog.Entry entry = selected();
         placeButton.active = entry != null && entry.size().getX() > 0;
+        paletteButton.active = placeButton.active;
         blueprintButton.active = LiveBlueprint.current() != null || placeButton.active;
         deleteButton.active = entry != null;
         historyButton.active = entry != null;
         undoButton.active = ClientStructureList.canUndo();
         unplaceButton.active = ClientStructureList.canUnplace();
-        folderButton.active = isLibraryDirectory(ClientStructureList.libraryPath());
     }
 
     private static boolean isLibraryDirectory(String path) {
@@ -242,12 +300,14 @@ public final class CaptureScreen extends Screen {
         }
         if (selectedId != null && selected() == null) {
             selectedId = null;
+            changes.clear();
+            paletteButton.setMessage(paletteLabel());
         }
         clampScroll();
     }
 
     private void clampScroll() {
-        int maximum = Math.max(0, rows.size() - visibleRows);
+        int maximum = Math.max(0, (rows.size() + columns - 1) / columns - visibleRows);
         scroll = Math.max(0, Math.min(scroll, maximum));
     }
 
@@ -265,6 +325,12 @@ public final class CaptureScreen extends Screen {
     }
 
     private void select(StructureCatalog.Entry entry) {
+        if (!entry.id().toString().equals(selectedId)) {
+            changes.clear();
+            paletteButton.setMessage(paletteLabel());
+            pendingDelete = null;
+            deleteButton.setMessage(new TranslationTextComponent("buildcapture.capture.gui.delete"));
+        }
         selectedId = entry.id().toString();
         long now = Util.getMillis();
         boolean doubleClick = entry.id().toString().equals(lastClickId)
@@ -288,7 +354,7 @@ public final class CaptureScreen extends Screen {
             }
             return;
         }
-        PlacementPreview.start(entry, rotationSteps, skipAir, blueprint);
+        PlacementPreview.start(entry, rotationSteps, skipAir, blueprint, changes);
         onClose();
         if (this.minecraft != null && this.minecraft.player != null) {
             this.minecraft.player.displayClientMessage(new TranslationTextComponent(
@@ -331,18 +397,70 @@ public final class CaptureScreen extends Screen {
         renderBackground(matrixStack);
         rect(matrixStack, left - 1, top - 1, left + panelWidth + 1, top + panelHeight + 1, BORDER);
         rect(matrixStack, left, top, left + panelWidth, top + panelHeight, BG);
+        fill(matrixStack, left, top, left + panelWidth, top + 2, 0xFF5DE8FF);
 
         String title = this.title.getString();
         this.font.drawShadow(matrixStack, title,
-                left + (panelWidth - this.font.width(title)) / 2.0F, top + 7.0F, TEXT);
+                left + (panelWidth - this.font.width(title)) / 2.0F, top + 7.0F, 0x5DE8FF);
 
-        renderRows(matrixStack, mouseX, mouseY);
+        if (grid && !rows.isEmpty()) renderCards(matrixStack, mouseX, mouseY);
+        else renderRows(matrixStack, mouseX, mouseY);
+        int rowCount = (rows.size() + columns - 1) / columns;
+        if (rowCount > visibleRows) {
+            int bar = listTop + scroll * listHeight / rowCount;
+            fill(matrixStack, listLeft + listWidth + 2, bar, listLeft + listWidth + 4,
+                    bar + Math.max(2, visibleRows * listHeight / rowCount), 0xFF5DE8FF);
+        }
 
         String status = statusText();
         this.font.drawShadow(matrixStack, this.font.plainSubstrByWidth(status, listWidth),
                 listLeft, top + panelHeight - 13.0F, TEXT_DIM);
 
         super.render(matrixStack, mouseX, mouseY, partialTicks);
+        int hovered = entryAt(mouseX, mouseY);
+        if (grid && hovered >= 0) {
+            StructureCatalog.Entry entry = rows.get(hovered);
+            renderTooltip(matrixStack, new StringTextComponent(entry.id() + "  " + kilobytes(entry.bytes())), mouseX, mouseY);
+        }
+    }
+
+    private int entryAt(double x, double y) {
+        if (x < listLeft || x >= listLeft + listWidth || y < listTop || y >= listTop + cellHeight * visibleRows) return -1;
+        int column = (int) ((x - listLeft) * columns / listWidth);
+        int index = (scroll + (int) ((y - listTop) / cellHeight)) * columns + column;
+        return index < rows.size() ? index : -1;
+    }
+
+    private void renderCards(MatrixStack stack, int mouseX, int mouseY) {
+        int hover = entryAt(mouseX, mouseY);
+        for (int cell = 0; cell < visibleRows * columns; cell++) {
+            int index = scroll * columns + cell;
+            if (index >= rows.size()) break;
+            StructureCatalog.Entry entry = rows.get(index);
+            int x = listLeft + cell % columns * listWidth / columns;
+            int y = listTop + cell / columns * cellHeight;
+            int w = listWidth / columns - 3;
+            int h = cellHeight - 3;
+            String id = entry.id().toString();
+            boolean selected = id.equals(selectedId);
+            fill(stack, x, y, x + w, y + h, selected ? 0xFF5DE8FF : index == hover ? 0xFF8FB0C4 : 0xFF2C455B);
+            fill(stack, x + 1, y + 1, x + w - 1, y + h - 1, selected ? 0xFF1F4058 : 0xFF192D3D);
+            int side = Math.min(w - 6, h - 25);
+            int center = x + w / 2;
+            String key = Thumbnails.key(entry);
+            if (!Thumbnails.draw(stack, key, center - side / 2, y + 2, side)) {
+                String label = entry.size().getX() == 0 ? "!" : Thumbnails.loaded(key) ? "—" : "···";
+                drawCenteredString(stack, font, label, center, y + side / 2, TEXT_DIM);
+            }
+            int dot = entry.inWorld() && entry.inLibrary() ? 0xFF4CC38A : entry.inWorld() ? 0xFF5AA9E6 : 0xFFE0C341;
+            fill(stack, x + 4, y + 4, x + 8, y + 8, dot);
+            String name = entry.id().getNamespace().equals("buildcapture") ? entry.id().getPath() : id;
+            drawCenteredString(stack, font, font.plainSubstrByWidth(name, w - 6), center, y + h - 21, selected ? 0x5DE8FF : TEXT);
+            BlockPos size = entry.size();
+            String dimensions = size.getX() > 0 ? size.getX() + "×" + size.getY() + "×" + size.getZ()
+                    : new TranslationTextComponent("buildcapture.capture.gui.unreadable").getString();
+            drawCenteredString(stack, font, font.plainSubstrByWidth(dimensions, w - 6), center, y + h - 11, 0xADC2CD);
+        }
     }
 
     private void renderRows(MatrixStack matrixStack, int mouseX, int mouseY) {
@@ -424,12 +542,9 @@ public final class CaptureScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && mouseX >= listLeft && mouseX < listLeft + listWidth
-                && mouseY >= listTop && mouseY < listTop + listHeight) {
-            int index = scroll + (int) ((mouseY - listTop) / ROW_HEIGHT);
-            if (index >= 0 && index < rows.size()) {
-                select(rows.get(index));
-            }
+        int index = entryAt(mouseX, mouseY);
+        if (button == 0 && index >= 0) {
+            select(rows.get(index));
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);

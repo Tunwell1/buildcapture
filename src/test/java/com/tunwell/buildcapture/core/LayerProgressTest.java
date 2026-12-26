@@ -7,6 +7,19 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LayerProgressTest {
     @Test
+    void resumesManualLayersButRecomputesAutoFromTheWorld() {
+        LayerProgress p = new LayerProgress(5, new int[]{1, 3});
+        p.restoreLayer(3);
+        p.update(0, MISSING);
+        assertEquals(3, p.current());
+        for (int layer : new int[]{-1, 2, 5}) {
+            p.restoreLayer(layer);
+            assertTrue(p.automatic());
+            assertEquals(1, p.current());
+        }
+    }
+
+    @Test
     void followsRepairsAndReturnsWhenEarlierWorkIsBroken() {
         LayerProgress p = new LayerProgress(5, new int[]{4, 1, 1});
         p.update(0, MISSING);

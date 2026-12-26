@@ -39,14 +39,16 @@ public final class StructureCatalog {
         private final boolean library;
         private final BlockPos size;
         private final long bytes;
+        private final long modified;
 
         public Entry(ResourceLocation id, boolean world, boolean library, BlockPos size,
-                     long bytes) {
+                     long bytes, long modified) {
             this.id = id;
             this.world = world;
             this.library = library;
             this.size = size;
             this.bytes = bytes;
+            this.modified = modified;
         }
 
         public ResourceLocation id() {
@@ -68,6 +70,8 @@ public final class StructureCatalog {
         public long bytes() {
             return bytes;
         }
+
+        public long modified() { return modified; }
     }
 
     public static List<Entry> scan(MinecraftServer server) {
@@ -80,7 +84,8 @@ public final class StructureCatalog {
             if (id == null) {
                 continue;
             }
-            byId.put(id.toString(), new Entry(id, true, false, sizeOf(file), lengthOf(file)));
+            Cached info = metadata(file);
+            byId.put(id.toString(), new Entry(id, true, false, info.size, info.length, info.modified));
         }
 
         for (String text : StructureLibrary.list()) {
@@ -95,9 +100,12 @@ public final class StructureCatalog {
             Entry world = byId.get(id.toString());
             // Match /capture info: an additional library copy must not replace
             // the dimensions or file size of the capture in this world.
-            byId.put(id.toString(), world == null
-                    ? new Entry(id, false, true, sizeOf(file), lengthOf(file))
-                    : new Entry(id, true, true, world.size(), world.bytes()));
+            if (world == null) {
+                Cached info = metadata(file);
+                byId.put(id.toString(), new Entry(id, false, true, info.size, info.length, info.modified));
+            } else {
+                byId.put(id.toString(), new Entry(id, true, true, world.size(), world.bytes(), world.modified()));
+            }
         }
 
         List<Entry> entries = new ArrayList<>(byId.values());
@@ -120,34 +128,30 @@ public final class StructureCatalog {
         return files;
     }
 
-    private static long lengthOf(Path file) {
-        try {
-            return Files.size(file);
-        } catch (IOException exception) {
-            return 0L;
-        }
-    }
-
     /** Dimensions from the structure header, or {@link BlockPos#ZERO} when unreadable. */
     public static BlockPos sizeOf(Path file) {
+        return metadata(file).size;
+    }
+
+    private static Cached metadata(Path file) {
         long modified;
         long length;
         try {
             modified = Files.getLastModifiedTime(file).toMillis();
             length = Files.size(file);
         } catch (IOException exception) {
-            return BlockPos.ZERO;
+            return new Cached(0, 0, BlockPos.ZERO);
         }
 
         String key = file.toAbsolutePath().toString();
         Cached cached = CACHE.get(key);
         if (cached != null && cached.modified == modified && cached.length == length) {
-            return cached.size;
+            return cached;
         }
 
-        BlockPos size = readSize(file);
-        CACHE.put(key, new Cached(modified, length, size));
-        return size;
+        Cached result = new Cached(modified, length, readSize(file));
+        CACHE.put(key, result);
+        return result;
     }
 
     private static BlockPos readSize(Path file) {

@@ -27,10 +27,9 @@ Game versions   1.16.5
 Environment     Client and server
 License         MIT
 Mod id          buildcapture
-Categories      Modrinth: Utility, Management
-                CurseForge: Server Utility, Utility & QoL
+Categories      CurseForge: Server Utility, Utility & QoL
 
-Summary (Modrinth / CurseForge, under 256 characters):
+Summary (CurseForge, under 256 characters):
 
 > Select any build and save it as a standard datapack structure. Drag the box
 > with the mouse, preview placements, import .nbt files in-game and keep a
@@ -39,8 +38,8 @@ Summary (Modrinth / CurseForge, under 256 characters):
 Description:
 
 Paste STORE.md from "### Turn a build into a datapack structure" through the end
-of "### Compatibility and limits" (stop before "### License"; both sites have
-their own license field). The text is already written for this release.
+of "### Compatibility and limits" (stop before "### License"; CurseForge has
+its own license field). The text is already written for this release.
 
 Changelog (version 1.1.6):
 
@@ -57,15 +56,10 @@ The full text is the 1.1.6 section of changelog.txt if you want the long form.
 Steps
 -----
 
-1. Modrinth: dashboard -> existing project -> "Create a version" -> file
-   buildcapture-1.1.6.jar, version number 1.1.6, name "1.1.6", channel Release,
-   loaders Forge, game version 1.16.5, dependencies none, changelog above.
-   Publish.
-2. CurseForge: author dashboard -> existing project -> "Upload file" with the
-   same jar and changelog, release type Release.
-3. Verify the uploaded file against the SHA-256 above so the two sites are the
-   same binary. Do not rebuild between the two uploads.
-4. Tag the commit once master is pushed:
+1. CurseForge: author dashboard -> existing project -> "Upload file" with
+   buildcapture-1.1.6.jar and the changelog above, release type Release.
+2. Verify the uploaded file against the SHA-256 above.
+3. Tag the commit once master is pushed:
 
        git tag v1.1.6 && git push --tags
 

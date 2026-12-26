@@ -1,9 +1,11 @@
 package com.tunwell.buildcapture.client;
 
+import com.tunwell.buildcapture.capture.MaterialPalette;
 import com.tunwell.buildcapture.capture.StructureCatalog;
 import com.tunwell.buildcapture.network.ModNetwork;
 import com.tunwell.buildcapture.network.PreviewRequestPacket;
 import com.tunwell.buildcapture.network.StructureActionPacket;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Direction;
@@ -13,6 +15,9 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 import javax.annotation.Nullable;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * "Ghost" placement: the structure is not placed until the player confirms, so
@@ -34,6 +39,7 @@ public final class PlacementPreview {
     private static int rotationSteps;
     private static boolean skipAir;
     private static boolean blueprint;
+    private static Map<Block, Block> changes = Collections.emptyMap();
 
     private PlacementPreview() {
     }
@@ -74,7 +80,8 @@ public final class PlacementPreview {
         return blueprint;
     }
 
-    public static void start(StructureCatalog.Entry entry, int rotation, boolean ignoreAir, boolean plan) {
+    public static void start(StructureCatalog.Entry entry, int rotation, boolean ignoreAir, boolean plan,
+                             Map<Block, Block> replacements) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) {
             return;
@@ -88,6 +95,7 @@ public final class PlacementPreview {
         rotationSteps = Math.floorMod(rotation, 4);
         skipAir = ignoreAir;
         blueprint = plan;
+        changes = new HashMap<>(replacements);
         origin = defaultOrigin(minecraft);
         clamp();
         ModNetwork.CHANNEL.sendToServer(new PreviewRequestPacket(id));
@@ -175,6 +183,10 @@ public final class PlacementPreview {
         if (!active() || id == null || origin == null) {
             return;
         }
+        if (!changes.isEmpty() && ghost == null) {
+            planMessage("loading");
+            return;
+        }
         if (blueprint) {
             if (ghost == null || outsideWorld()) {
                 planMessage(ghost == null ? "loading" : "height");
@@ -185,7 +197,7 @@ public final class PlacementPreview {
             return;
         }
         ModNetwork.CHANNEL.sendToServer(
-                StructureActionPacket.place(id, rotationSteps, origin, skipAir));
+                StructureActionPacket.place(id, rotationSteps, origin, skipAir, changes));
         stop();
     }
 
@@ -196,6 +208,7 @@ public final class PlacementPreview {
         rotationSteps = 0;
         skipAir = false;
         blueprint = false;
+        changes = Collections.emptyMap();
     }
 
     /**
@@ -206,6 +219,10 @@ public final class PlacementPreview {
     public static void setGhost(String ghostId, int sizeX, int sizeY, int sizeZ, int total,
                                 boolean limited, BlockState[] palette, int[] positions,
                                 int[] indexes) {
+        if (Minecraft.getInstance().screen instanceof PaletteScreen) {
+            ((PaletteScreen) Minecraft.getInstance().screen).receive(ghostId, limited, palette, indexes);
+            return;
+        }
         if (id == null || !id.equals(ghostId)) {
             return;
         }
@@ -213,7 +230,7 @@ public final class PlacementPreview {
         PlacementPreview.sizeY = sizeY;
         PlacementPreview.sizeZ = sizeZ;
         clamp();
-        if (blueprint && (limited || positions.length == 0 || palette.length == 0
+        if ((blueprint || !changes.isEmpty()) && (limited || positions.length == 0 || palette.length == 0
                 || positions.length != indexes.length)) {
             planMessage(limited ? "large" : "empty");
             stop();
@@ -228,6 +245,9 @@ public final class PlacementPreview {
                 || positions.length != indexes.length) {
             ghost = null;
             return;
+        }
+        if (!changes.isEmpty()) {
+            for (int i = 0; i < palette.length; i++) palette[i] = MaterialPalette.apply(palette[i], changes);
         }
         ghost = new GhostStructure(ghostId, sizeX, sizeY, sizeZ, total,
                 palette, positions, indexes);

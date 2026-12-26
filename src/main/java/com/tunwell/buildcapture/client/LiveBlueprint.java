@@ -20,6 +20,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import javax.annotation.Nullable;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -31,6 +32,8 @@ public final class LiveBlueprint {
     private static final int SCAN_BUDGET = 4096;
     private static final int RADIUS = 32;
     @Nullable private static LiveBlueprint active;
+    @Nullable private static ClientWorld attached;
+    @Nullable private static Path file;
 
     private final ClientWorld level;
     final GhostStructure source;
@@ -48,7 +51,9 @@ public final class LiveBlueprint {
     private boolean announced;
     private BlockPos center;
 
-    private LiveBlueprint(ClientWorld level, GhostStructure source, BlockPos origin) {
+    private int saveDelay;
+
+    LiveBlueprint(ClientWorld level, GhostStructure source, BlockPos origin) {
         this.level = level;
         this.source = source;
         this.origin = origin;
@@ -71,31 +76,53 @@ public final class LiveBlueprint {
         if (mc.level == null || mc.player == null) {
             return;
         }
+        attach(mc);
         active = new LiveBlueprint(mc.level, ghost, origin);
+        if (file != null) BlueprintStore.save(file, active);
         active.scan(mc.player.blockPosition());
         mc.player.playSound(SoundEvents.BEACON_ACTIVATE, 0.45F, 1.6F);
     }
 
     static void stop() {
+        if (file != null) BlueprintStore.remove(file);
         active = null;
         GhostRenderer.release();
+    }
+
+    private static void detach() {
+        if (active != null && active.saveDelay > 0 && file != null) BlueprintStore.save(file, active);
+        active = null;
+        file = null;
+        attached = null;
+        GhostRenderer.release();
+    }
+
+    private static void attach(Minecraft mc) {
+        if (attached == mc.level) return;
+        detach();
+        attached = mc.level;
+        file = BlueprintStore.file(mc);
+        if (file != null) active = BlueprintStore.load(file, mc);
     }
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggedOutEvent event) {
         PlacementPreview.stop();
-        stop();
+        detach();
     }
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || active == null) {
+        if (event.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) {
+            if (attached != null) detach();
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level != active.level || mc.player == null) {
-            stop();
-        } else if (active.delay > 0) {
+        attach(mc);
+        if (active == null) return;
+        if (active.saveDelay > 0 && --active.saveDelay == 0 && file != null) BlueprintStore.save(file, active);
+        if (active.delay > 0) {
             active.delay--;
         } else {
             active.scan(mc.player.blockPosition());
@@ -175,6 +202,7 @@ public final class LiveBlueprint {
 
     void step(int delta) {
         progress.step(delta);
+        saveDelay = 20;
         refresh(Minecraft.getInstance().player.blockPosition());
     }
 

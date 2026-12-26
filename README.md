@@ -1,47 +1,59 @@
-# Build Capture
+# Build Capture 1.3.0
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5-62B47A?style=flat-square)
 ![Forge](https://img.shields.io/badge/Forge-36.2.42%2B-orange?style=flat-square)
 ![Environment](https://img.shields.io/badge/environment-client%20%2B%20server-4C8DFF?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
-[![Modrinth](https://img.shields.io/badge/Modrinth-build--capture-00AF5C?style=flat-square&logo=modrinth&logoColor=white)](https://modrinth.com/project/build-capture)
 [![CurseForge](https://img.shields.io/badge/CurseForge-build--capture-F16436?style=flat-square)](https://www.curseforge.com/minecraft/mc-mods/build-capture)
-[![GitHub release](https://img.shields.io/github/v/release/Tunwell1/buildcapture?style=flat-square&logo=github&label=download)](https://github.com/Tunwell1/buildcapture/releases/latest)
+[![GitHub Releases](https://img.shields.io/badge/GitHub-Releases-24292F?style=flat-square&logo=github)](https://github.com/Tunwell1/buildcapture/releases)
 
-A Minecraft **Forge 1.16.5** mod that saves any part of your world as a normal datapack structure template. Select two corners, save the box under a name, and the result can be placed in-world, loaded by a structure block, or shipped as a datapack. The output is plain vanilla NBT, so the mod is not needed to *use* a capture. You can also rebuild a capture by hand with a live blueprint that shows missing blocks and mistakes.
+Save a Minecraft build as a vanilla `.nbt` structure, take it to another world and either place it at once or rebuild it by hand with a live blueprint. You can also load the file with a structure block or ship it in a datapack without installing Build Capture.
 
-No schematic format, no external editor, no WorldEdit.
+**[Quick start](#quick-start) · [Library and palette](#in-game-browser) · [Live blueprints](#live-blueprints) · [Commands](#commands) · [Build from source](#building-from-source)**
 
-The gallery follows one build from selection to completion: a watermill and bridge in a river valley.
+## What's new in 1.3.0
+
+- **Thumbnail gallery.** Press `C` to browse saved builds by their isometric previews. Switch to **List** for a compact view.
+- **Material palette.** Try a different wood species across a whole build with **All wood**, or swap individual materials before placing or following a blueprint.
+- **Blueprints that remember your build.** Return to the same dimension to resume at the saved position, rotation and layer, with your chosen materials. Progress updates from the blocks in the world.
+
+<p align="center">
+  <img src="screenshots/10-library-grid.png" width="49%" alt="Build Capture 1.3.0 library with the watermill selected in the thumbnail grid">
+  <img src="screenshots/11-material-palette.png" width="49%" alt="The watermill palette with spruce pieces swapped for birch">
+</p>
+<p align="center"><em>Choose the watermill from the library, then try a birch version without editing the saved structure.</em></p>
+
+## From selection to finished build
 
 <p align="center">
   <img src="gallery/Riverbend/Media/01-select-a-build.jpg" width="49%" alt="A watermill selected with a translucent blue capture box">
   <img src="gallery/Riverbend/Media/12-blueprint-complete.jpg" width="49%" alt="The completed watermill at sunset with the blueprint at 100%">
 </p>
-<p align="center"><em>Selecting the watermill, and the finished build rebuilt by hand from the blueprint.</em></p>
+<p align="center"><em>The original selection and the finished watermill, rebuilt by hand from the blueprint.</em></p>
 
 ## Requirements
 
 - Minecraft **1.16.5**
 - Forge **36.2.42** or newer (1.16.x)
 - Java 8 (the game itself; the Gradle build uses a newer JDK)
-- Optional but recommended on the client for the box, the browser and the preview
+- Multiplayer: install Build Capture on the server for commands and on the client for the selection box, gallery, palette, previews and blueprints.
 
 ## Installation
 
 1. Install Forge 1.16.5.
-2. Download the jar from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/build-capture/files) or [Releases](https://github.com/Tunwell1/buildcapture/releases/latest) (no need to clone the repository).
-3. Drop `buildcapture-<version>.jar` into the `mods` folder (server, client, or both).
+2. Check [GitHub Releases](https://github.com/Tunwell1/buildcapture/releases) or [CurseForge](https://www.curseforge.com/minecraft/mc-mods/build-capture/files) for version **1.3.0**, or [build it from source](#building-from-source).
+3. Put `buildcapture-1.3.0+mc1.16.5+forge.jar` in the `mods` folder of your singleplayer installation or server. Install it on multiplayer clients too for the visual tools.
 4. Start the game. `/capture` needs operator (permission level 2).
 
-The server side does all the work; the mod is marked **required on the server, optional on the client**.
+**Upgrading from 1.2.0?** Version 1.3.0 uses network protocol **9**. Update the server and all clients running Build Capture together. Players without the client mod can still join.
 
 ## Quick start
 
 1. Aim at a block and run `/capture pos1`.
 2. Aim at the opposite corner and run `/capture pos2`.
-3. Run `/capture save castle/tower` — the name is free-form.
-4. Press `C` (rebindable) to open the structure browser, pick the capture and press **Place** to preview it, then right-click to confirm.
+3. Run `/capture save castle/tower`. Use lowercase letters, digits, `_`, `-`, `.` and `/` in the name.
+4. Press `C`, select `castle/tower` and optionally open **Palette** to change materials.
+5. Choose **Place** for a paste or **Blueprint** for a guide. Move the preview with the arrow keys, rotate with `R` and right-click to confirm.
 
 ## Commands
 
@@ -116,7 +128,9 @@ Press `C`, select a capture and click **Blueprint**. Move and rotate the ghost l
 
 - Cyan outlines show missing blocks on the current horizontal layer. Red marks a different block; amber marks a placement mismatch such as the direction of stairs, slab half or log axis. The white outline points to the nearest unfinished position and the HUD gives its block and coordinates.
 - Correct blocks disappear from the guide. Auto mode follows the lowest unfinished layer in loaded chunks and returns to a lower layer if you break a finished block. `Page Up` / `Page Down` select layers manually. `Home` resumes auto mode. These keys are rebindable.
-- `B` (or **My blueprint** in the browser) shows a north-up map of the current layer and a running list of blocks to place across all loaded layers alongside your inventory. Counts are block positions, not crafting costs. **Remove blueprint** clears the guide. Leaving the world or switching dimensions clears it too.
+- `B` (or **My blueprint** in the browser) shows a north-up map of the current layer and a running list of blocks to place across all loaded layers alongside your inventory. Counts are block positions, not crafting costs.
+- The pinned design reopens when you return to that dimension, including after a restart. Its position, rotation, material choices and manual/automatic layer selection are saved locally; progress is checked against the world again. Replacing a library file won't change a build in progress. **Remove blueprint** deletes the local guide.
+- One guide is kept per player and dimension, under `buildcapture_blueprints/` in the singleplayer save or, for multiplayer, in the client game directory keyed by server address.
 - The guide compares non-air block types and placement properties, ignoring container contents, entities and dynamic states such as redstone power. Unknown chunks do not count as complete. A blueprint requires a full block preview and the same operator access as the browser.
 
 <p align="center">
@@ -129,7 +143,18 @@ Press `C`, select a capture and click **Blueprint**. Move and rotate the ghost l
 
 ## In-game browser
 
-Press `C` (rebindable) or run `/capture gui`. The screen lists every capture from the world and the shared library with its dimensions and file size, and has a search box.
+Press `C` (rebindable) or run `/capture gui`. Browse the world and shared library as a grid of isometric thumbnails, or click **List** for compact rows. Both views support search. Only visible cards request images, drawn from the blocks' map colours on the server's catalog worker.
+
+### Change materials
+
+1. Select a build and click **Palette**. Choose a block on the left, such as **Spruce Planks**.
+2. Search by name or registry ID on the right and choose **Birch Planks**.
+3. Click **All wood** to include matching vanilla spruce pieces such as logs, stairs, fences and slabs. Stairs keep their shape, facing and half. Right-click a source to clear its change.
+4. Click **Apply**, then choose **Place** or **Blueprint** to see the result.
+
+Up to 64 swaps apply together to the current selection; choosing another build or closing the browser drops the edits. This requires a full block preview. Blocks must have matching state properties; air and containers are excluded. The original `.nbt` is untouched.
+
+### Library actions
 
 - **Import .nbt** opens the system file dialog; you can also drop `.nbt` files onto the game window. The file is uploaded to the server in chunks, validated there, and written to both the world datapack and the shared library under a free id (`castle.nbt` → `buildcapture:castle`, or `buildcapture:castle_2` if taken). Only operators can import.
 - **Delete** removes the entry from both places, keeping a backup, and asks for a second click first.
@@ -138,12 +163,7 @@ Press `C` (rebindable) or run `/capture gui`. The screen lists every capture fro
 - **History** lets you pick a timestamp from the World or Library tab and press **Restore**. The current version is backed up before replacement.
 - **Open library folder** opens `buildcapture_structures` in the file manager (only meaningful when the server runs on your own machine).
 
-Uploading is capped by `capture.importMaxMb`, and everything the browser does is re-checked on the server: the client never writes files directly.
-
-<p align="center">
-  <img src="gallery/Riverbend/Media/04-structure-library.jpg" width="72%" alt="The Build Capture browser listing saved structures, with the watermill selected">
-</p>
-<p align="center"><em>The shared library in-game: saved structures, their sizes and the actions available for the selected build.</em></p>
+Uploading is capped by `capture.importMaxMb`. The server validates library changes and placements. Pinned blueprint snapshots stay on the client.
 
 ## Preview and placement
 
@@ -193,7 +213,9 @@ There is no per-side cap on the selection: the box is limited only by the build 
 
 ## Multiplayer and permissions
 
-The selection lives on the server, per player, and survives a relog; changing dimension clears it, because the corners belong to one world. The commands work with only the server mod installed; the client mod adds the box, the face highlight, mouse editing, the structure browser and the placement preview. The ghost block list is sent by the server when the preview starts, so it works on multiplayer servers too. The client and the server must run the same mod version — they compare the network protocol on join — but a client without the mod (vanilla or Forge) can still join and play; it just does not see the box or the ghost.
+Commands and the structure browser require operator permission level 2. The server sends the blocks for a preview when you select a build and checks permissions again before placement.
+
+The server remembers each player's selection corners across logins and clears them on a dimension change. A pinned blueprint is separate: the client keeps it for that dimension and reopens it when you return.
 
 ## Building from source
 

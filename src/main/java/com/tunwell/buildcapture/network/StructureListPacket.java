@@ -37,6 +37,7 @@ public final class StructureListPacket {
             buffer.writeVarInt(entry.size().getY());
             buffer.writeVarInt(entry.size().getZ());
             buffer.writeVarInt((int) Math.min(Integer.MAX_VALUE, entry.bytes()));
+            buffer.writeLong(entry.modified());
         }
         buffer.writeUtf(message.libraryPath, 512);
         buffer.writeBoolean(message.canUndo);
@@ -54,9 +55,10 @@ public final class StructureListPacket {
             int y = buffer.readVarInt();
             int z = buffer.readVarInt();
             int bytes = buffer.readVarInt();
+            long modified = buffer.readLong();
             if (id != null) {
                 entries.add(new StructureCatalog.Entry(id, world, library,
-                        new BlockPos(x, y, z), bytes));
+                        new BlockPos(x, y, z), bytes, modified));
             }
         }
         String libraryPath = buffer.readUtf(512);

@@ -6,6 +6,8 @@ import com.tunwell.buildcapture.core.PreviewPacking;
 import com.tunwell.buildcapture.network.ModNetwork;
 import com.tunwell.buildcapture.network.PreviewDataPacket;
 import com.tunwell.buildcapture.network.StructureListPacket;
+import com.tunwell.buildcapture.network.ThumbnailPacket;
+import net.minecraft.block.Block;
 import com.tunwell.buildcapture.template.TemplateExport;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -28,7 +30,9 @@ import net.minecraftforge.fml.network.PacketDistributor;
 import javax.annotation.Nullable;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -64,8 +68,32 @@ public final class StructureActions {
         return thread;
     });
     private static final Set<UUID> SCAN_QUEUED = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> THUMBNAIL_QUEUED = ConcurrentHashMap.newKeySet();
 
     private StructureActions() {
+    }
+
+    public static void sendThumbnail(ServerPlayerEntity player, @Nullable ResourceLocation id, int request) {
+        MinecraftServer server = player.getServer();
+        UUID uuid = player.getUUID();
+        if (server == null || id == null || !CaptureExporter.isSafeId(id) || !THUMBNAIL_QUEUED.add(uuid)) return;
+        SCAN_EXECUTOR.execute(() -> {
+            int[] pixels;
+            try {
+                pixels = StructureThumbnail.render(server, id);
+            } catch (Exception ex) {
+                BuildCapture.LOGGER.debug("No thumbnail for {}", id, ex);
+                pixels = new int[0];
+            } finally {
+                THUMBNAIL_QUEUED.remove(uuid);
+            }
+            ThumbnailPacket packet = new ThumbnailPacket(request, pixels);
+            server.execute(() -> {
+                if (server.getPlayerList().getPlayer(uuid) == player && player.hasPermissions(2)) {
+                    ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
+                }
+            });
+        });
     }
 
     public static void sendList(ServerPlayerEntity player) {
@@ -244,6 +272,7 @@ public final class StructureActions {
         NOT_FOUND,
         /** The file is there but the template loader rejected it. */
         UNREADABLE,
+        INVALID_PALETTE,
         TOO_FAR,
         OUT_OF_WORLD
     }
@@ -266,6 +295,12 @@ public final class StructureActions {
      */
     public static PlaceStatus place(ServerPlayerEntity player, @Nullable ResourceLocation id,
                                     int rotationSteps, BlockPos origin, boolean skipAir) {
+        return place(player, id, rotationSteps, origin, skipAir, Collections.emptyMap());
+    }
+
+    public static PlaceStatus place(ServerPlayerEntity player, @Nullable ResourceLocation id,
+                                    int rotationSteps, BlockPos origin, boolean skipAir, Map<Block, Block> changes) {
+        if (!MaterialPalette.valid(changes)) return PlaceStatus.INVALID_PALETTE;
         if (id == null || !CaptureExporter.isSafeId(id)) {
             return PlaceStatus.INVALID;
         }
@@ -296,7 +331,7 @@ public final class StructureActions {
                 .setRotation(rotation)
                 .setIgnoreEntities(false)
                 .setKnownShape(true);
-        return PlacementUndo.place(player, template, placementOrigin, settings, skipAir);
+        return PlacementUndo.place(player, template, placementOrigin, settings, skipAir, changes);
     }
 
     public static void delete(ServerPlayerEntity player, @Nullable ResourceLocation id) {

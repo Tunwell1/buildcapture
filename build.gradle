@@ -124,6 +124,9 @@ if (serverChecks) {
             // Do not carry entities, files or server settings over between runs.
             project.delete(checkDir)
             checkDir.mkdirs()
+            // Exercise overflow without racing Forge's file watcher with two live config rewrites.
+            new File(checkDir, 'config').mkdirs()
+            new File(checkDir, 'config/buildcapture-common.toml').text = '[capture]\nundoMaxBlocks = 8\n'
             new File(checkDir, 'eula.txt').text = 'eula=true\n'
             new File(checkDir, 'server.properties').text = '''server-ip=127.0.0.1
 server-port=0

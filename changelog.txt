@@ -1,6 +1,16 @@
 Build Capture changelog
 =======================
 
+1.3.0
+-----
+
+- Browse captures as isometric thumbnails or switch to the compact list.
+- Palette swaps compatible materials for previews, pastes and blueprints.
+  Rotations and block properties are preserved. Saved templates stay intact.
+- Pinned blueprints resume per player and dimension, including material
+  choices and manual layers. Progress is recalculated from loaded chunks.
+- Network protocol 9: update both the server and clients using the mod.
+
 1.2.0
 -----
 

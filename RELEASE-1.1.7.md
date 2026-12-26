@@ -33,10 +33,9 @@ Game versions   1.16.5
 Environment     Client and server
 License         MIT
 Mod id          buildcapture
-Categories      Modrinth: Utility, Management
-                CurseForge: Server Utility, Utility & QoL
+Categories      CurseForge: Server Utility, Utility & QoL
 
-Summary (Modrinth / CurseForge, under 256 characters):
+Summary (CurseForge, under 256 characters):
 
 > Select any build and save it as a standard datapack structure. Drag the box
 > with the mouse, preview placements, import .nbt files in-game and keep a
@@ -45,8 +44,8 @@ Summary (Modrinth / CurseForge, under 256 characters):
 Description:
 
 Paste STORE.md from "### Turn a build into a datapack structure" through the end
-of "### Compatibility and limits" (stop before "### License"; both sites have
-their own license field). Only the import-limit paragraph changed.
+of "### Compatibility and limits" (stop before "### License"; CurseForge has
+its own license field). Only the import-limit paragraph changed.
 
 Changelog (version 1.1.7):
 
@@ -75,12 +74,7 @@ Status
    SHA-256 above.
 2. CurseForge file "Build Capture 1.1.7 for Minecraft 1.16.5" is uploaded (Release,
    Client + Server, Forge, 1.16.5) and waits for processing/approval.
-3. Modrinth still blocks on the project review: the project is private, so no
-   version is published there. Submit it for review, then dashboard ->
-   "Create a version" -> the same jar, version 1.1.7, channel Release, loaders
-   Forge, game version 1.16.5, dependencies none, changelog above.
-4. Building 1.1.7+ from `build/libs` now yields the `+mc1.16.5` name by itself, so
-   step 3 does not need a manual copy; tags follow `v<mod version>+mc<mc version>`.
+3. Building 1.1.7+ from `build/libs` now yields the `+mc1.16.5` name by itself.
 
 
 Screenshots

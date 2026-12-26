@@ -65,6 +65,7 @@ public final class ClientStructureList {
      */
     @SubscribeEvent
     public static void onDisconnect(ClientPlayerNetworkEvent.LoggedOutEvent event) {
+        Thumbnails.clear();
         entries = Collections.emptyList();
         libraryPath = "";
         canUndo = false;

@@ -90,6 +90,11 @@ public final class GhostStructure {
         return positions[index];
     }
 
+    // Persist the final, rotated palette and coordinates, not a live template reference.
+    BlockState[] palette() { return palette; }
+    int[] positions() { return positions; }
+    int[] indexes() { return baseIndexes; }
+
     /** A single layer is already rotated and every model has an exposed top.
      * Share the palette and avoid rebuilding the full visibility map. */
     GhostStructure slice(List<Integer> selected) {

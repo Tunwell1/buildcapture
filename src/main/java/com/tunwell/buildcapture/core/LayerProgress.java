@@ -53,6 +53,10 @@ public final class LayerProgress {
     public boolean automatic() { return manual < 0; }
     public boolean complete() { return total(State.MATCH) == layers.length; }
 
+    public void restoreLayer(int y) {
+        manual = y >= 0 && y < indices.length && indices[y].length != 0 ? y : -1;
+    }
+
     /** Prefer a layer with work the player can actually see. */
     public int current() {
         if (!automatic()) {

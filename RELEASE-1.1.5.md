@@ -25,10 +25,9 @@ Game versions   1.16.5
 Environment     Client and server
 License         All Rights Reserved
 Mod id          buildcapture
-Categories      Modrinth: Utility, Management
-                CurseForge: Server Utility, Utility & QoL
+Categories      CurseForge: Server Utility, Utility & QoL
 
-Summary (Modrinth / CurseForge, under 256 characters):
+Summary (CurseForge, under 256 characters):
 
 > Select any build and save it as a standard datapack structure. Drag the box
 > with the mouse, preview placements, import .nbt files in-game and keep a
@@ -37,8 +36,8 @@ Summary (Modrinth / CurseForge, under 256 characters):
 Description:
 
 Paste STORE.md from "### Turn a build into a datapack structure" through the end
-of "### Compatibility and limits" (stop before "### License"; both sites have
-their own license field). The text is already written for this release.
+of "### Compatibility and limits" (stop before "### License"; CurseForge has
+its own license field). The text is already written for this release.
 
 Changelog (version 1.1.5):
 
@@ -54,25 +53,15 @@ The full text is the 1.1.5 section of changelog.txt if you want the long form.
 Steps
 -----
 
-1. Modrinth: modrinth.com -> dashboard -> "Create a project" (first upload
-   only). Icon: icon.png. Paste the summary and description above; category
-   Utility + Management; environment "Client and server"; license "All Rights
-   Reserved".
-2. Modrinth: "Create a version" -> file buildcapture-1.1.5.jar, version number
-   1.1.5, name "1.1.5", channel Release, loaders Forge, game version 1.16.5,
-   dependencies none, changelog above. Publish.
-3. CurseForge: curseforge.com -> author dashboard -> "Create project" (first
-   upload only). Same name, summary, description, category
-   "Server Utility"/"Utility & QoL", game 1.16.5, mod loader Forge, license All
-   Rights Reserved. Then "Upload file" with the same jar and changelog, release
-   type Release.
-4. Tag the commit if you want the store pages and the source to line up:
+1. CurseForge: curseforge.com -> author dashboard -> "Create project" (first
+   upload only). Use icon.png and the fields above. Then "Upload file" with
+   buildcapture-1.1.5.jar and the changelog above, release type Release.
+2. Tag the commit if you want the store page and the source to line up:
    git tag v1.1.5 && git push --tags   (only after pushing master).
-5. Keep the file and SHA-256 above next to the release notes so the two sites
-   are verifiably the same binary. Do not rebuild between the two uploads.
+3. Verify the uploaded file against the SHA-256 above.
 
 
-Still missing before the pages look finished
+Still missing before the page looks finished
 --------------------------------------------
 
 Screenshots. None exist yet; the store copy suggests six shots (STORE.md,

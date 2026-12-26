@@ -5,7 +5,10 @@ import com.tunwell.buildcapture.capture.*;
 import com.tunwell.buildcapture.config.BuildCaptureConfig;
 import com.tunwell.buildcapture.template.TemplateExport;
 import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.StairsBlock;
+import net.minecraft.state.properties.Half;
 import net.minecraft.entity.item.ArmorStandEntity;
 import net.minecraft.entity.item.ItemEntity;
 import net.minecraft.item.ItemStack;
@@ -217,10 +220,39 @@ public final class ServerProbe {
         }
         history();
         placements();
+        palette();
         try (java.util.stream.Stream<Path> files = Files.walk(Paths.get("."))) {
             check(files.noneMatch(p -> p.getFileName().toString().matches("(restore|undo)-.*\\.tmp")),
                     "transaction temp files cleaned");
         }
+    }
+
+    private void palette() throws Exception {
+        Map<Block, Block> family = MaterialPalette.family(Arrays.asList(
+                Blocks.OAK_STAIRS, Blocks.OAK_PLANKS, Blocks.STRIPPED_OAK_LOG, Blocks.DARK_OAK_SLAB, Blocks.STONE),
+                Blocks.OAK_STAIRS, Blocks.WARPED_STAIRS);
+        check(family.size() == 3 && family.get(Blocks.OAK_PLANKS) == Blocks.WARPED_PLANKS
+                && family.get(Blocks.STRIPPED_OAK_LOG) == Blocks.STRIPPED_WARPED_STEM, "family preserves stripped wood and excludes dark oak");
+        ResourceLocation id = id("palette");
+        BlockPos pos = start.above(5);
+        BlockPos dest = target.above(5);
+        world.setBlock(pos, Blocks.OAK_STAIRS.defaultBlockState().setValue(StairsBlock.HALF, Half.TOP)
+                .setValue(StairsBlock.FACING, Direction.NORTH), 2 | 16);
+        world.setBlockAndUpdate(dest, Blocks.DIAMOND_BLOCK.defaultBlockState());
+        CaptureSelection.setBounds(alice, pos, pos);
+        check(command(alice, "save " + id) == 1 && StructureActions.place(alice, id, 1, dest, false,
+                Collections.singletonMap(Blocks.OAK_STAIRS, Blocks.SPRUCE_STAIRS)) == StructureActions.PlaceStatus.PLACED
+                && world.getBlockState(dest).is(Blocks.SPRUCE_STAIRS)
+                && world.getBlockState(dest).getValue(StairsBlock.FACING) == Direction.EAST
+                && world.getBlockState(dest).getValue(StairsBlock.HALF) == Half.TOP, "palette preserves rotated top stairs");
+        check(command(alice, "unplace") == 1 && world.getBlockState(dest).is(Blocks.DIAMOND_BLOCK), "undo palette paste");
+        check(StructureActions.place(alice, id, 0, dest, false, Collections.singletonMap(Blocks.OAK_STAIRS, Blocks.STONE))
+                == StructureActions.PlaceStatus.INVALID_PALETTE && world.getBlockState(dest).is(Blocks.DIAMOND_BLOCK),
+                "incompatible palette rejected before placement");
+        check(!MaterialPalette.compatible(Blocks.CHEST, Blocks.TRAPPED_CHEST)
+                && !MaterialPalette.compatible(Blocks.STONE, Blocks.AIR), "no inventory or air substitutions");
+        check(StructureActions.place(alice, id, 0, dest, false) == StructureActions.PlaceStatus.PLACED
+                && world.getBlockState(dest).is(Blocks.OAK_STAIRS), "palette does not mutate the saved template");
     }
 
     private void history() throws Exception {
@@ -319,12 +351,10 @@ public final class ServerProbe {
         check(copies.size() == 1 && command(alice, "unplace") == 1 && copies.get(0).removed && !stand.removed,
                 "only the spawned copy is removed");
         stand.remove();
-        BuildCaptureConfig.CAPTURE_UNDO_MAX_BLOCKS.set(1);
-        try {
-            check(StructureActions.place(alice, id, 0, target, true) == StructureActions.PlaceStatus.PLACED_NO_UNDO
-                    && !PlacementUndo.available(alice), "over-limit placement has no partial undo");
-        } finally {
-            BuildCaptureConfig.CAPTURE_UNDO_MAX_BLOCKS.set(150_000);
-        }
+        ResourceLocation large = id("overflow");
+        save(alice, large, 10);
+        check(BuildCaptureConfig.CAPTURE_UNDO_MAX_BLOCKS.get() == 8
+                && StructureActions.place(alice, large, 0, target.above(10), true) == StructureActions.PlaceStatus.PLACED_NO_UNDO
+                && !PlacementUndo.available(alice), "over-limit placement has no partial undo");
     }
 }

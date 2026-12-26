@@ -24,6 +24,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import net.minecraft.block.Block;
 import net.minecraft.command.CommandSource;
 import net.minecraft.command.Commands;
 import net.minecraft.entity.player.ServerPlayerEntity;
@@ -52,9 +53,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
@@ -404,9 +407,17 @@ public final class CaptureCommand {
 
     public static int placeAt(ServerPlayerEntity player, @Nullable ResourceLocation id, int steps,
                               BlockPos origin, boolean skipAir) {
+        return placeAt(player, id, steps, origin, skipAir, Collections.emptyMap());
+    }
+
+    public static int placeAt(ServerPlayerEntity player, @Nullable ResourceLocation id, int steps,
+                              BlockPos origin, boolean skipAir, Map<Block, Block> changes) {
         CommandSource source = player.createCommandSourceStack();
-        StructureActions.PlaceStatus status = StructureActions.place(player, id, steps, origin, skipAir);
+        StructureActions.PlaceStatus status = StructureActions.place(player, id, steps, origin, skipAir, changes);
         switch (status) {
+            case INVALID_PALETTE:
+                source.sendFailure(Messages.forSource(source, "buildcapture.palette.invalid"));
+                return 0;
             case PLACED_NO_UNDO:
             case PLACED:
                 String key = status == StructureActions.PlaceStatus.PLACED

@@ -2,6 +2,8 @@ package com.tunwell.buildcapture.capture;
 
 import com.tunwell.buildcapture.BuildCapture;
 import com.tunwell.buildcapture.config.BuildCaptureConfig;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.ServerPlayerEntity;
@@ -40,6 +42,7 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
     private static final ThreadLocal<PlacementUndo> ACTIVE = new ThreadLocal<>();
     private final RegistryKey<World> dimension;
     private final boolean skipAir;
+    private final Map<Block, Block> changes;
     private final int limit = BuildCaptureConfig.CAPTURE_UNDO_MAX_BLOCKS.get();
     private final List<BlockSnapshot> before = new ArrayList<>();
     private final List<BlockSnapshot> after = new ArrayList<>();
@@ -47,16 +50,18 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
     private final String spawnTag = "bc_" + UUID.randomUUID();
     private boolean overflow;
 
-    private PlacementUndo(ServerWorld world, boolean skipAir) {
+    private PlacementUndo(ServerWorld world, boolean skipAir, Map<Block, Block> changes) {
         super(Collections.emptyList());
         this.dimension = world.dimension();
         this.skipAir = skipAir;
+        this.changes = changes;
     }
 
     static StructureActions.PlaceStatus place(ServerPlayerEntity player, Template template,
-                                              BlockPos pos, PlacementSettings settings, boolean skipAir) {
+                                              BlockPos pos, PlacementSettings settings, boolean skipAir,
+                                              Map<Block, Block> changes) {
         ServerWorld world = player.getLevel();
-        PlacementUndo edit = new PlacementUndo(world, skipAir);
+        PlacementUndo edit = new PlacementUndo(world, skipAir, changes);
         settings.addProcessor(edit);
         ACTIVE.set(edit);
         try {
@@ -84,6 +89,10 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
                                       PlacementSettings settings, @Nullable Template template) {
         if (block.state.getBlock() == Blocks.STRUCTURE_VOID || (skipAir && block.state.isAir())) {
             return null;
+        }
+        if (!changes.isEmpty() && block.nbt == null) {
+            BlockState replacement = MaterialPalette.apply(block.state, changes);
+            if (replacement != block.state) block = new Template.BlockInfo(block.pos, replacement, null);
         }
         ServerWorld world = (ServerWorld) reader;
         if (!overflow && (block.nbt != null

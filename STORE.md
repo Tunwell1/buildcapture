@@ -1,24 +1,22 @@
-# Build Capture - store copy (1.2.0)
+# Build Capture - store copy (1.3.0)
 
-Ready-to-paste text for Modrinth and CurseForge. Keep it in sync with the
-released jar.
+Ready-to-paste text for CurseForge. Keep it in sync with the released jar.
 
 ## Metadata
 
 | Field | Value |
 | --- | --- |
 | Name | Build Capture |
-| Version | 1.2.0 |
+| Version | 1.3.0 |
 | Minecraft | 1.16.5 |
 | Loader | Forge 36.2.42 or newer (1.16.x) |
 | License | MIT |
 | Environment | Client and server |
-| Modrinth categories | Utility, Management |
 | CurseForge categories | Server Utility, Utility & QoL |
-| File | `buildcapture-1.2.0+mc1.16.5+forge.jar` |
+| File | `buildcapture-1.3.0+mc1.16.5+forge.jar` |
 | Mod id | `buildcapture` |
 
-Short summary (Modrinth / CurseForge "Summary", under 256 characters):
+Short summary (CurseForge "Summary", under 256 characters):
 
 > Save Minecraft builds as vanilla .nbt structures, preview and place them across worlds, or rebuild them by hand with live blueprints. Includes interactive selection, a shared library, version history and undo.
 
@@ -52,7 +50,8 @@ returns to an earlier layer if a finished block breaks.
   to your inventory counts. Use `Page Up` / `Page Down` to switch layers and
   `Home` to resume automatic mode.
 - The guide needs the client mod, operator access and a full block preview.
-  It only counts loaded chunks towards progress. Leaving the world clears it.
+  It only counts loaded chunks towards progress. Your pinned build, materials
+  and layer mode reopen when you return to the world and dimension.
 
 ### Quick start
 
@@ -107,6 +106,9 @@ area under several names.
 Press `C` or run `/capture gui`. The screen lists every capture from the world
 datapack and the shared library with its dimensions and file size, has a search
 box, and marks world-only, library-only and mirrored entries with a coloured dot.
+Switch between isometric thumbnails and a compact list. Choose **Palette** to
+swap compatible materials before placing or building by hand. Changing oak
+stairs to spruce keeps their orientation and leaves the original file intact.
 
 **Place** does not drop the build immediately: the structure is shown as
 translucent block models inside a green footprint box at the target spot (red
@@ -229,7 +231,7 @@ normally — they just do not see the box or the browser.
   blocks; larger ones still place, with just the footprint box shown.
 - A capture containing a structure block is refused, to avoid recursive
   structure placement.
-- Network protocol 8: update both sides if the client also runs Build Capture.
+- Network protocol 9: update both sides if the client also runs Build Capture.
   File undo records from 1.1.8 or earlier cannot be verified; use History instead.
 
 ### License
