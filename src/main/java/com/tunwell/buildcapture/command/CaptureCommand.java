@@ -5,6 +5,7 @@ import com.tunwell.buildcapture.capture.CaptureBackups;
 import com.tunwell.buildcapture.capture.CaptureExporter;
 import com.tunwell.buildcapture.capture.CaptureSelection;
 import com.tunwell.buildcapture.capture.CaptureUndo;
+import com.tunwell.buildcapture.capture.PlacementTransform;
 import com.tunwell.buildcapture.capture.PlacementUndo;
 import com.tunwell.buildcapture.capture.StructureHistory;
 import com.tunwell.buildcapture.capture.StructureActions;
@@ -32,8 +33,8 @@ import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.resources.ResourcePackList;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.Mirror;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.Rotation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.BlockRayTraceResult;
 import net.minecraft.util.math.RayTraceResult;
@@ -127,7 +128,7 @@ public final class CaptureCommand {
                                         StringArgumentType.getString(context, "name")))))
                 .then(Commands.literal("place")
                         .then(Commands.argument("name", StringArgumentType.greedyString())
-                                .suggests(CaptureCommand::suggestIds)
+                                .suggests(CaptureCommand::suggestPlace)
                                 .executes(context -> placeNamed(context.getSource(),
                                         StringArgumentType.getString(context, "name")))))
                 .then(Commands.literal("info")
@@ -405,15 +406,10 @@ public final class CaptureCommand {
         }
     }
 
-    public static int placeAt(ServerPlayerEntity player, @Nullable ResourceLocation id, int steps,
-                              BlockPos origin, boolean skipAir) {
-        return placeAt(player, id, steps, origin, skipAir, Collections.emptyMap());
-    }
-
-    public static int placeAt(ServerPlayerEntity player, @Nullable ResourceLocation id, int steps,
-                              BlockPos origin, boolean skipAir, Map<Block, Block> changes) {
+    public static int placeAt(ServerPlayerEntity player, @Nullable ResourceLocation id,
+                              PlacementTransform transform, BlockPos origin, boolean skipAir, Map<Block, Block> changes) {
         CommandSource source = player.createCommandSourceStack();
-        StructureActions.PlaceStatus status = StructureActions.place(player, id, steps, origin, skipAir, changes);
+        StructureActions.PlaceStatus status = StructureActions.place(player, id, transform, origin, skipAir, changes);
         switch (status) {
             case INVALID_PALETTE:
                 source.sendFailure(Messages.forSource(source, "buildcapture.palette.invalid"));
@@ -423,7 +419,7 @@ public final class CaptureCommand {
                 String key = status == StructureActions.PlaceStatus.PLACED
                         ? "buildcapture.capture.placed" : "buildcapture.capture.placed_no_undo";
                 source.sendSuccess(Messages.forSource(source, key, id.toString(),
-                        origin.getX(), origin.getY(), origin.getZ(), Math.floorMod(steps, 4) * 90), false);
+                        origin.getX(), origin.getY(), origin.getZ(), transform.steps * 90, transform.mirrorAxis()), false);
                 return 1;
             case NOT_FOUND:
                 source.sendFailure(Messages.forSource(source, 
@@ -448,40 +444,44 @@ public final class CaptureCommand {
         }
     }
 
-    /**
-     * {@code /capture place <name> [90|180|270] [noair]}. The name is a greedy argument so
-     * that namespaced and folder ids can be typed and suggested, which means the
-     * rotation arrives as part of the same string and is split back off here.
-     */
-    private static int placeNamed(CommandSource source, String raw) throws CommandSyntaxException {
-        String name = raw.trim();
-        boolean skipAir = name.endsWith(" noair");
-        if (skipAir) {
-            name = name.substring(0, name.length() - " noair".length()).trim();
+    /** The first word is always an id, even for a build called "mirrorx". */
+    private static final class PlaceOptions {
+        private String name;
+        private int steps;
+        private Mirror mirror = Mirror.NONE;
+        private boolean skipAir;
+
+        @Nullable
+        private static PlaceOptions parse(String raw) {
+            String[] words = raw.trim().split("\\s+");
+            PlaceOptions options = new PlaceOptions();
+            options.name = words[0];
+            for (int i = 1; i < words.length; i++) {
+                String word = words[i];
+                if (!options.skipAir && word.equals("noair")) {
+                    options.skipAir = true;
+                } else if (options.mirror == Mirror.NONE && (word.equals("mirrorx") || word.equals("mirrorz"))) {
+                    options.mirror = word.equals("mirrorx") ? Mirror.FRONT_BACK : Mirror.LEFT_RIGHT;
+                } else if (options.steps == 0 && (word.equals("90") || word.equals("180") || word.equals("270"))) {
+                    options.steps = Integer.parseInt(word) / 90;
+                } else {
+                    return null;
+                }
+            }
+            return options;
         }
-        Rotation rotation = Rotation.NONE;
-        int space = name.lastIndexOf(' ');
-        if (space >= 0) {
-            switch (name.substring(space + 1)) {
-                case "90":
-                    rotation = Rotation.CLOCKWISE_90;
-                    break;
-                case "180":
-                    rotation = Rotation.CLOCKWISE_180;
-                    break;
-                case "270":
-                    rotation = Rotation.COUNTERCLOCKWISE_90;
-                    break;
-                default:
-                    break;
-            }
-            if (rotation != Rotation.NONE) {
-                name = name.substring(0, space);
-            }
+    }
+
+    private static int placeNamed(CommandSource source, String raw) throws CommandSyntaxException {
+        PlaceOptions options = PlaceOptions.parse(raw);
+        if (options == null) {
+            source.sendFailure(Messages.forSource(source, "buildcapture.capture.place_usage"));
+            return 0;
         }
         ServerPlayerEntity player = source.getPlayerOrException();
         BlockPos origin = player.blockPosition().relative(player.getDirection(), 2).below();
-        return placeAt(player, parseId(name), rotationSteps(rotation), origin, skipAir);
+        return placeAt(player, parseId(options.name), new PlacementTransform(options.steps, options.mirror),
+                origin, options.skipAir, Collections.emptyMap());
     }
 
     public static int unplace(ServerPlayerEntity player) {
@@ -539,19 +539,6 @@ public final class CaptureCommand {
         return 1;
     }
 
-    private static int rotationSteps(Rotation rotation) {
-        switch (rotation) {
-            case CLOCKWISE_90:
-                return 1;
-            case CLOCKWISE_180:
-                return 2;
-            case COUNTERCLOCKWISE_90:
-                return 3;
-            default:
-                return 0;
-        }
-    }
-
     private static int list(CommandSource source) {
         List<String> worldIds = collectIds(
                 CaptureExporter.datapackDir(source.getServer()).resolve("data"));
@@ -583,6 +570,20 @@ public final class CaptureCommand {
                     "buildcapture.capture.list_hint"), false);
         }
         return ids.size();
+    }
+
+    private static CompletableFuture<Suggestions> suggestPlace(CommandContext<CommandSource> context,
+                                                               SuggestionsBuilder builder) {
+        String raw = builder.getRemaining();
+        int start = raw.lastIndexOf(' ') + 1;
+        if (start == 0) return suggestIds(context, builder);
+        SuggestionsBuilder next = builder.createOffset(builder.getStart() + start);
+        for (String option : new String[]{"90", "180", "270", "mirrorx", "mirrorz", "noair"}) {
+            if (option.startsWith(next.getRemaining()) && PlaceOptions.parse(raw.substring(0, start) + option) != null) {
+                next.suggest(option);
+            }
+        }
+        return next.buildFuture();
     }
 
     private static CompletableFuture<Suggestions> suggestIds(CommandContext<CommandSource> context,

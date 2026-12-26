@@ -1,6 +1,7 @@
 package com.tunwell.buildcapture.client;
 
 import com.tunwell.buildcapture.capture.MaterialPalette;
+import com.tunwell.buildcapture.capture.PlacementTransform;
 import com.tunwell.buildcapture.capture.StructureCatalog;
 import com.tunwell.buildcapture.network.ModNetwork;
 import com.tunwell.buildcapture.network.PreviewRequestPacket;
@@ -9,6 +10,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Direction;
+import net.minecraft.util.Mirror;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TranslationTextComponent;
 import net.minecraftforge.api.distmarker.Dist;
@@ -36,7 +38,7 @@ public final class PlacementPreview {
     private static int sizeX;
     private static int sizeY;
     private static int sizeZ;
-    private static int rotationSteps;
+    private static PlacementTransform transform = PlacementTransform.IDENTITY;
     private static boolean skipAir;
     private static boolean blueprint;
     private static Map<Block, Block> changes = Collections.emptyMap();
@@ -59,7 +61,7 @@ public final class PlacementPreview {
     }
 
     public static int rotationSteps() {
-        return rotationSteps;
+        return transform.steps;
     }
 
     /** Block list from the server, or {@code null} while loading or when it is too large. */
@@ -70,7 +72,7 @@ public final class PlacementPreview {
 
     /** Footprint after rotation, as {x, y, z}. */
     public static int[] size() {
-        if (rotationSteps % 2 == 0) {
+        if (transform.steps % 2 == 0) {
             return new int[]{sizeX, sizeY, sizeZ};
         }
         return new int[]{sizeZ, sizeY, sizeX};
@@ -92,7 +94,7 @@ public final class PlacementPreview {
         sizeX = Math.max(1, size.getX());
         sizeY = Math.max(1, size.getY());
         sizeZ = Math.max(1, size.getZ());
-        rotationSteps = Math.floorMod(rotation, 4);
+        transform = new PlacementTransform(rotation, Mirror.NONE);
         skipAir = ignoreAir;
         blueprint = plan;
         changes = new HashMap<>(replacements);
@@ -156,12 +158,7 @@ public final class PlacementPreview {
         if (!active() || steps == 0) {
             return;
         }
-        rotationSteps = Math.floorMod(rotationSteps + steps, 4);
-        if (ghost != null) {
-            ghost.rotate(rotationSteps);
-        }
-        clamp();
-        showRotation();
+        applyTransform(new PlacementTransform(transform.steps + steps, transform.mirror));
     }
 
     /** One quarter turn, as used by {@code R}. */
@@ -169,14 +166,19 @@ public final class PlacementPreview {
         rotate(1);
     }
 
-    /** Action bar feedback, so the wheel does not rotate silently. */
-    private static void showRotation() {
+    public static void mirror() {
+        if (active()) applyTransform(transform.nextMirror());
+    }
+
+    private static void applyTransform(PlacementTransform next) {
+        transform = next;
+        if (ghost != null) ghost.rebuild(transform);
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) {
             return;
         }
         minecraft.player.displayClientMessage(new TranslationTextComponent(
-                "buildcapture.preview.rotation", rotationSteps * 90), true);
+                "buildcapture.preview.rotation", transform.steps * 90, transform.mirrorAxis()), true);
     }
 
     public static void confirm() {
@@ -197,7 +199,7 @@ public final class PlacementPreview {
             return;
         }
         ModNetwork.CHANNEL.sendToServer(
-                StructureActionPacket.place(id, rotationSteps, origin, skipAir, changes));
+                StructureActionPacket.place(id, transform, origin, skipAir, changes));
         stop();
     }
 
@@ -205,7 +207,7 @@ public final class PlacementPreview {
         id = null;
         origin = null;
         ghost = null;
-        rotationSteps = 0;
+        transform = PlacementTransform.IDENTITY;
         skipAir = false;
         blueprint = false;
         changes = Collections.emptyMap();
@@ -250,8 +252,7 @@ public final class PlacementPreview {
             for (int i = 0; i < palette.length; i++) palette[i] = MaterialPalette.apply(palette[i], changes);
         }
         ghost = new GhostStructure(ghostId, sizeX, sizeY, sizeZ, total,
-                palette, positions, indexes);
-        ghost.rotate(rotationSteps);
+                palette, positions, indexes, transform);
     }
 
     private static void planMessage(String key) {

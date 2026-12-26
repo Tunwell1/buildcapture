@@ -18,7 +18,6 @@ import net.minecraft.nbt.NBTUtil;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.Mirror;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.Rotation;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TranslationTextComponent;
@@ -300,6 +299,12 @@ public final class StructureActions {
 
     public static PlaceStatus place(ServerPlayerEntity player, @Nullable ResourceLocation id,
                                     int rotationSteps, BlockPos origin, boolean skipAir, Map<Block, Block> changes) {
+        return place(player, id, new PlacementTransform(rotationSteps, Mirror.NONE), origin, skipAir, changes);
+    }
+
+    public static PlaceStatus place(ServerPlayerEntity player, @Nullable ResourceLocation id,
+                                    PlacementTransform transform, BlockPos origin, boolean skipAir,
+                                    Map<Block, Block> changes) {
         if (!MaterialPalette.valid(changes)) return PlaceStatus.INVALID_PALETTE;
         if (id == null || !CaptureExporter.isSafeId(id)) {
             return PlaceStatus.INVALID;
@@ -322,13 +327,10 @@ public final class StructureActions {
             return PlaceStatus.OUT_OF_WORLD;
         }
 
-        // Template rotation happens around the world origin, so the corner has to
-        // be moved first or a rotated structure lands behind the previewed box.
-        Rotation rotation = rotation(rotationSteps);
-        BlockPos placementOrigin = Template.getZeroPositionWithTransform(
-                origin, Mirror.NONE, rotation, size.getX(), size.getZ());
+        BlockPos placementOrigin = transform.origin(origin, size.getX(), size.getZ());
         PlacementSettings settings = new PlacementSettings()
-                .setRotation(rotation)
+                .setMirror(transform.mirror)
+                .setRotation(transform.rotation())
                 .setIgnoreEntities(false)
                 .setKnownShape(true);
         return PlacementUndo.place(player, template, placementOrigin, settings, skipAir, changes);
@@ -400,19 +402,6 @@ public final class StructureActions {
                 break;
         }
         sendList(player);
-    }
-
-    private static net.minecraft.util.Rotation rotation(int steps) {
-        switch (Math.floorMod(steps, 4)) {
-            case 1:
-                return net.minecraft.util.Rotation.CLOCKWISE_90;
-            case 2:
-                return net.minecraft.util.Rotation.CLOCKWISE_180;
-            case 3:
-                return net.minecraft.util.Rotation.COUNTERCLOCKWISE_90;
-            default:
-                return net.minecraft.util.Rotation.NONE;
-        }
     }
 
     private static void fail(ServerPlayerEntity player, String key, Object... arguments) {

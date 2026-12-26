@@ -113,6 +113,7 @@ public final class PlacementController {
         // Drain on every key press, including while a screen is open, so a click
         // queued inside the chat cannot fire after it closes.
         boolean rotate = CaptureKeys.PREVIEW_ROTATE.consumeClick();
+        boolean mirror = CaptureKeys.PREVIEW_MIRROR.consumeClick();
         boolean forward = CaptureKeys.PREVIEW_FORWARD.consumeClick();
         boolean back = CaptureKeys.PREVIEW_BACK.consumeClick();
         boolean left = CaptureKeys.PREVIEW_LEFT.consumeClick();
@@ -140,6 +141,9 @@ public final class PlacementController {
         if (rotate) {
             PlacementPreview.rotate();
         }
+        if (mirror) {
+            PlacementPreview.mirror();
+        }
         if (forward) {
             PlacementPreview.moveForward(step);
         }
@@ -162,6 +166,7 @@ public final class PlacementController {
 
     private static void drainActionKeys() {
         drain(CaptureKeys.PREVIEW_ROTATE);
+        drain(CaptureKeys.PREVIEW_MIRROR);
         drain(CaptureKeys.PREVIEW_FORWARD);
         drain(CaptureKeys.PREVIEW_BACK);
         drain(CaptureKeys.PREVIEW_LEFT);

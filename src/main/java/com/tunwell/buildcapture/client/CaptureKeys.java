@@ -47,6 +47,8 @@ public final class CaptureKeys {
     // the whole control scheme is visible and rebindable under Controls.
     public static final KeyBinding PREVIEW_ROTATE = new KeyBinding(
             "key.buildcapture.preview_rotate", GLFW.GLFW_KEY_R, CATEGORY);
+    public static final KeyBinding PREVIEW_MIRROR = new KeyBinding(
+            "key.buildcapture.preview_mirror", GLFW.GLFW_KEY_M, CATEGORY);
     public static final KeyBinding PREVIEW_FORWARD = new KeyBinding(
             "key.buildcapture.preview_forward", GLFW.GLFW_KEY_UP, CATEGORY);
     public static final KeyBinding PREVIEW_BACK = new KeyBinding(
@@ -82,6 +84,7 @@ public final class CaptureKeys {
             ClientRegistry.registerKeyBinding(CORNER2);
             ClientRegistry.registerKeyBinding(SAVE);
             ClientRegistry.registerKeyBinding(PREVIEW_ROTATE);
+            ClientRegistry.registerKeyBinding(PREVIEW_MIRROR);
             ClientRegistry.registerKeyBinding(PREVIEW_FORWARD);
             ClientRegistry.registerKeyBinding(PREVIEW_BACK);
             ClientRegistry.registerKeyBinding(PREVIEW_LEFT);

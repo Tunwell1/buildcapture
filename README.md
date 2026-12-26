@@ -1,4 +1,4 @@
-# Build Capture 1.3.0
+# Build Capture 1.4.0-alpha.1
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5-62B47A?style=flat-square)
 ![Forge](https://img.shields.io/badge/Forge-36.2.42%2B-orange?style=flat-square)
@@ -11,7 +11,13 @@ Save a Minecraft build as a vanilla `.nbt` structure, take it to another world a
 
 **[Quick start](#quick-start) · [Library and palette](#in-game-browser) · [Live blueprints](#live-blueprints) · [Commands](#commands) · [Build from source](#building-from-source)**
 
-## What's new in 1.3.0
+## In development: mirrored builds
+
+Building a second wing of a house? Select the first wing in the library and start **Place** or **Blueprint**. Press `M` to reverse the build's X coordinates, again to reverse Z instead, and once more to turn mirroring off. `R` rotates the result. The corner of the preview stays in place.
+
+You can also run `/capture place house/wing 90 mirrorx noair`. This mirrors the original along X, rotates it 90° clockwise, and leaves the terrain in the gaps. Mirroring works with the palette and placement undo. A pinned blueprint keeps its mirrored layout when you return.
+
+## Added in 1.3.0
 
 - **Thumbnail gallery.** Press `C` to browse saved builds by their isometric previews. Switch to **List** for a compact view.
 - **Material palette.** Try a different wood species across a whole build with **All wood**, or swap individual materials before placing or following a blueprint.
@@ -41,11 +47,11 @@ Save a Minecraft build as a vanilla `.nbt` structure, take it to another world a
 ## Installation
 
 1. Install Forge 1.16.5.
-2. Check [GitHub Releases](https://github.com/Tunwell1/buildcapture/releases) or [CurseForge](https://www.curseforge.com/minecraft/mc-mods/build-capture/files) for version **1.3.0**, or [build it from source](#building-from-source).
-3. Put `buildcapture-1.3.0+mc1.16.5+forge.jar` in the `mods` folder of your singleplayer installation or server. Install it on multiplayer clients too for the visual tools.
+2. [Build this development version from source](#building-from-source). For published builds, see [GitHub Releases](https://github.com/Tunwell1/buildcapture/releases) or [CurseForge](https://www.curseforge.com/minecraft/mc-mods/build-capture/files).
+3. Put `buildcapture-1.4.0-alpha.1+mc1.16.5+forge.jar` in the `mods` folder of your singleplayer installation or server. Install it on multiplayer clients too for the visual tools.
 4. Start the game. `/capture` needs operator (permission level 2).
 
-**Upgrading from 1.2.0?** Version 1.3.0 uses network protocol **9**. Update the server and all clients running Build Capture together. Players without the client mod can still join.
+**Upgrading from 1.3.0?** This alpha uses network protocol **10**. Update the server and all clients running Build Capture together. Players without the client mod can still join.
 
 ## Quick start
 
@@ -53,7 +59,7 @@ Save a Minecraft build as a vanilla `.nbt` structure, take it to another world a
 2. Aim at the opposite corner and run `/capture pos2`.
 3. Run `/capture save castle/tower`. Use lowercase letters, digits, `_`, `-`, `.` and `/` in the name.
 4. Press `C`, select `castle/tower` and optionally open **Palette** to change materials.
-5. Choose **Place** for a paste or **Blueprint** for a guide. Move the preview with the arrow keys, rotate with `R` and right-click to confirm.
+5. Choose **Place** for a paste or **Blueprint** for a guide. Move with the arrow keys, mirror with `M`, rotate with `R` and right-click to confirm.
 
 ## Commands
 
@@ -66,7 +72,7 @@ Save a Minecraft build as a vanilla `.nbt` structure, take it to another world a
 | `/capture shrink <direction> [blocks]` | Shrink it from one side; the box keeps at least one block. |
 | `/capture move <direction> [blocks]` | Move the whole box without changing its size. |
 | `/capture save <name>` | Save the box as a datapack structure. |
-| `/capture place <name> [90\|180\|270] [noair]` | Place a capture in front of you. Add `noair` to leave existing blocks where the template contains air. |
+| `/capture place <name> [90\|180\|270] [mirrorx\|mirrorz] [noair]` | Place a capture in front of you. Mirror before rotation. `noair` keeps existing blocks in gaps. Options work in any order. |
 | `/capture unplace` | Undo your last placement in this session, in its original dimension. |
 | `/capture history <name>` | List up to 20 world and 20 library backups, newest first in each group. Click to fill in a restore command. |
 | `/capture restore <name> <version>` | Restore a version from history to the world and configured library. Works for deleted structures too. |
@@ -90,6 +96,7 @@ Everything can be rebound under **Controls → "Build Capture"**.
 | `]` | Set corner 2. |
 | `Enter` | Save the selection. A small dialog asks for the name, pre-filled with a timestamp: Enter confirms, Esc cancels. |
 | `C` | Open the structure browser. |
+| `M` | Cycle the placement or blueprint preview through X mirror, Z mirror and off. |
 | `B` | Open materials and layer controls for a pinned blueprint. |
 | `Home` | Resume automatic layer selection in a pinned blueprint. |
 | `Left Alt` (hold) | Edit the selection — see [Editing the box](#editing-the-box). |
@@ -169,7 +176,7 @@ Uploading is capped by `capture.importMaxMb`. The server validates library chang
 
 **Place** starts a placement preview instead of dropping the build at once. The structure is drawn as translucent block models inside a footprint box at the target spot: green when it fits, red when it would leave the build height. Only the nearest surface is drawn, so the world behind stays visible. Structures over 150,000 blocks fall back to the box alone.
 
-Scroll to move it five blocks, press `R` to rotate it, use the arrow keys to move one block, and `Page Up` / `Page Down` to adjust height. Hold `Left Alt` while scrolling to rotate, or `V` while scrolling to change height. Right-click (or Enter) places it; middle-click or Escape cancels — nothing is written until you confirm.
+Scroll to move it five blocks, press `M` to mirror it or `R` to rotate it, use the arrow keys to move one block, and `Page Up` / `Page Down` to adjust height. Hold `Left Alt` while scrolling to rotate, or `V` while scrolling to change height. Right-click (or Enter) places it; middle-click or Escape cancels — nothing is written until you confirm.
 
 <p align="center">
   <img src="gallery/Riverbend/Media/06-preview-a-bridge.jpg" width="49%" alt="A translucent bridge preview with a green outline lined up across the river">

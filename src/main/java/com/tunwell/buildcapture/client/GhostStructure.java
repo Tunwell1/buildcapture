@@ -1,7 +1,12 @@
 package com.tunwell.buildcapture.client;
 
+import com.tunwell.buildcapture.capture.PlacementTransform;
+import com.tunwell.buildcapture.core.PreviewPacking;
 import net.minecraft.block.BlockState;
+import net.minecraft.util.Mirror;
 import net.minecraft.util.Rotation;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.gen.feature.template.Template;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
@@ -10,16 +15,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Block list of one structure, kept in its unrotated form and re-packed when
- * the player rotates the preview. The position mapping matches
- * {@link net.minecraft.world.gen.feature.template.Template} placement, so the
- * ghost sits exactly where the server will put the blocks.
+ * Rebuild from the original template on each turn or reflection. Use vanilla's
+ * placement transform so the ghost and the paste agree even on asymmetric builds.
  */
 @OnlyIn(Dist.CLIENT)
 public final class GhostStructure {
-    private static final int AXIS_BITS = 10;
-    private static final int AXIS_MASK = (1 << AXIS_BITS) - 1;
-
     private final String id;
     private final int baseSizeX;
     private final int baseSizeY;
@@ -29,8 +29,7 @@ public final class GhostStructure {
     private final int[] basePositions;
     private final int[] baseIndexes;
 
-    private int rotationSteps;
-    /** Bumped on every rotation so the client can drop its cached mesh. */
+    /** Bumped on every transform so the client can drop its cached mesh. */
     private int revision;
     private int sizeX;
     private int sizeY;
@@ -41,6 +40,11 @@ public final class GhostStructure {
 
     public GhostStructure(String id, int sizeX, int sizeY, int sizeZ, int totalBlocks,
                           BlockState[] palette, int[] positions, int[] indexes) {
+        this(id, sizeX, sizeY, sizeZ, totalBlocks, palette, positions, indexes, PlacementTransform.IDENTITY);
+    }
+
+    GhostStructure(String id, int sizeX, int sizeY, int sizeZ, int totalBlocks,
+                   BlockState[] palette, int[] positions, int[] indexes, PlacementTransform transform) {
         this.id = id;
         this.baseSizeX = Math.max(1, sizeX);
         this.baseSizeY = Math.max(1, sizeY);
@@ -49,7 +53,7 @@ public final class GhostStructure {
         this.basePalette = palette;
         this.basePositions = positions;
         this.baseIndexes = indexes;
-        rebuild();
+        rebuild(transform);
     }
 
     public String id() {
@@ -85,12 +89,12 @@ public final class GhostStructure {
         return palette[paletteIndex];
     }
 
-    /** Packed local position after rotation, using {@link #AXIS_BITS} bits per axis. */
+    /** Packed local position after mirroring and rotation. */
     public int position(int index) {
         return positions[index];
     }
 
-    // Persist the final, rotated palette and coordinates, not a live template reference.
+    // Persist the final palette and coordinates, not a live template reference.
     BlockState[] palette() { return palette; }
     int[] positions() { return positions; }
     int[] indexes() { return baseIndexes; }
@@ -132,58 +136,33 @@ public final class GhostStructure {
         return visible[index];
     }
 
-    public void rotate(int steps) {
-        int normalized = Math.floorMod(steps, 4);
-        if (normalized == rotationSteps) {
-            return;
-        }
-        rotationSteps = normalized;
-        rebuild();
-    }
-
-    private void rebuild() {
+    void rebuild(PlacementTransform transform) {
         revision++;
-        Rotation rotation = rotation(rotationSteps);
-        sizeX = rotationSteps % 2 == 0 ? baseSizeX : baseSizeZ;
+        Rotation rotation = transform.rotation();
+        sizeX = transform.steps % 2 == 0 ? baseSizeX : baseSizeZ;
         sizeY = baseSizeY;
-        sizeZ = rotationSteps % 2 == 0 ? baseSizeZ : baseSizeX;
+        sizeZ = transform.steps % 2 == 0 ? baseSizeZ : baseSizeX;
 
         palette = new BlockState[basePalette.length];
         for (int index = 0; index < basePalette.length; index++) {
             BlockState state = basePalette[index];
             palette[index] = state == null ? net.minecraft.block.Blocks.AIR.defaultBlockState()
-                    : state.rotate(rotation);
+                    : state.mirror(transform.mirror).rotate(rotation);
         }
 
+        if (rotation == Rotation.NONE && transform.mirror == Mirror.NONE) {
+            positions = basePositions;
+            computeVisibility();
+            return;
+        }
+        BlockPos offset = transform.origin(BlockPos.ZERO, baseSizeX, baseSizeZ);
+        BlockPos.Mutable local = new BlockPos.Mutable();
         positions = new int[basePositions.length];
         for (int index = 0; index < basePositions.length; index++) {
             int packed = basePositions[index];
-            int x = packed & AXIS_MASK;
-            int y = (packed >> AXIS_BITS) & AXIS_MASK;
-            int z = (packed >> (AXIS_BITS * 2)) & AXIS_MASK;
-            int rotatedX;
-            int rotatedZ;
-            switch (rotationSteps) {
-                case 1:
-                    rotatedX = baseSizeZ - 1 - z;
-                    rotatedZ = x;
-                    break;
-                case 2:
-                    rotatedX = baseSizeX - 1 - x;
-                    rotatedZ = baseSizeZ - 1 - z;
-                    break;
-                case 3:
-                    rotatedX = z;
-                    rotatedZ = baseSizeX - 1 - x;
-                    break;
-                default:
-                    rotatedX = x;
-                    rotatedZ = z;
-                    break;
-            }
-            positions[index] = (rotatedX & AXIS_MASK)
-                    | ((y & AXIS_MASK) << AXIS_BITS)
-                    | ((rotatedZ & AXIS_MASK) << (AXIS_BITS * 2));
+            local.set(PreviewPacking.x(packed), PreviewPacking.y(packed), PreviewPacking.z(packed));
+            BlockPos pos = Template.transform(local, transform.mirror, rotation, BlockPos.ZERO);
+            positions[index] = PreviewPacking.pack(pos.getX() + offset.getX(), pos.getY(), pos.getZ() + offset.getZ());
         }
         computeVisibility();
     }
@@ -203,9 +182,9 @@ public final class GhostStructure {
                 visible[index] = true;
                 continue;
             }
-            int x = packed & AXIS_MASK;
-            int y = (packed >> AXIS_BITS) & AXIS_MASK;
-            int z = (packed >> (AXIS_BITS * 2)) & AXIS_MASK;
+            int x = PreviewPacking.x(packed);
+            int y = PreviewPacking.y(packed);
+            int z = PreviewPacking.z(packed);
             visible[index] = !(occludes(stateByPosition, x + 1, y, z)
                     && occludes(stateByPosition, x - 1, y, z)
                     && occludes(stateByPosition, x, y + 1, z)
@@ -219,23 +198,8 @@ public final class GhostStructure {
         if (x < 0 || y < 0 || z < 0 || x >= sizeX || y >= sizeY || z >= sizeZ) {
             return false;
         }
-        Integer stateIndex = stateByPosition.get((x & AXIS_MASK)
-                | ((y & AXIS_MASK) << AXIS_BITS)
-                | ((z & AXIS_MASK) << (AXIS_BITS * 2)));
+        Integer stateIndex = stateByPosition.get(PreviewPacking.pack(x, y, z));
         return stateIndex != null && stateIndex >= 0 && stateIndex < palette.length
                 && palette[stateIndex].canOcclude();
-    }
-
-    private static Rotation rotation(int steps) {
-        switch (Math.floorMod(steps, 4)) {
-            case 1:
-                return Rotation.CLOCKWISE_90;
-            case 2:
-                return Rotation.CLOCKWISE_180;
-            case 3:
-                return Rotation.COUNTERCLOCKWISE_90;
-            default:
-                return Rotation.NONE;
-        }
     }
 }

@@ -1,6 +1,16 @@
 Build Capture changelog
 =======================
 
+1.4.0-alpha.1
+-------------
+
+- Press M to cycle the placement or blueprint preview through X mirror,
+  Z mirror and off. Rebind it under Controls. The mirror applies before
+  rotation and works with palette changes, pinned guides and placement undo.
+- /capture place accepts mirrorx or mirrorz alongside rotation and noair.
+  Press Tab after the name to see the remaining options.
+- Network protocol 10: update the server and clients using the mod together.
+
 1.3.0
 -----
 

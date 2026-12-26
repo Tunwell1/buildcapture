@@ -6,6 +6,7 @@ import com.tunwell.buildcapture.config.BuildCaptureConfig;
 import com.tunwell.buildcapture.template.TemplateExport;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.StairsBlock;
 import net.minecraft.state.properties.Half;
@@ -221,6 +222,7 @@ public final class ServerProbe {
         history();
         placements();
         palette();
+        mirrors();
         try (java.util.stream.Stream<Path> files = Files.walk(Paths.get("."))) {
             check(files.noneMatch(p -> p.getFileName().toString().matches("(restore|undo)-.*\\.tmp")),
                     "transaction temp files cleaned");
@@ -253,6 +255,46 @@ public final class ServerProbe {
                 && !MaterialPalette.compatible(Blocks.STONE, Blocks.AIR), "no inventory or air substitutions");
         check(StructureActions.place(alice, id, 0, dest, false) == StructureActions.PlaceStatus.PLACED
                 && world.getBlockState(dest).is(Blocks.OAK_STAIRS), "palette does not mutate the saved template");
+    }
+
+    private void mirrors() throws Exception {
+        ResourceLocation id = id("mirror");
+        BlockPos src = start.above(14);
+        BlockState stair = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairsBlock.FACING, Direction.EAST)
+                .setValue(StairsBlock.HALF, Half.TOP);
+        world.setBlock(src, stair, 2 | 16);
+        world.setBlockAndUpdate(src.east(2).south(), Blocks.GOLD_BLOCK.defaultBlockState());
+        CaptureSelection.setBounds(alice, src, src.east(2).south());
+        check(command(alice, "save " + id) == 1, "save asymmetric 3x2 mirror fixture");
+
+        // Opposite corners after an X flip, then 0/90/180/270 degrees. A Z
+        // flip exchanges the two corners and leaves the initial facing east.
+        BlockPos[] x = {target.east(2), target.east().south(2), target.south(), target};
+        BlockPos[] z = {target.south(), target, target.east(2), target.east().south(2)};
+        Direction[] facing = {Direction.WEST, Direction.NORTH, Direction.EAST, Direction.SOUTH};
+        for (boolean flipX : new boolean[]{true, false}) {
+            for (int i = 0; i < 4; i++) {
+                BlockPos steps = flipX ? x[i] : z[i];
+                BlockPos gold = flipX ? z[i] : x[i];
+                BlockPos gap = i % 2 == 0 ? target.east() : target.south();
+                // Mirror alone changes the facing here: undo must still take a snapshot.
+                world.setBlock(steps, stair, 2 | 16);
+                world.setBlockAndUpdate(gold, Blocks.STONE.defaultBlockState());
+                world.setBlockAndUpdate(gap, Blocks.EMERALD_BLOCK.defaultBlockState());
+                String flags = (i == 0 ? "" : " " + 90 * i) + (flipX ? " mirrorx noair" : " noair mirrorz");
+                Direction expected = flipX ? facing[i] : facing[i].getOpposite();
+                check(command(alice, "place " + id + flags) == 1
+                        && world.getBlockState(steps) == stair.setValue(StairsBlock.FACING, expected)
+                        && world.getBlockState(gold).is(Blocks.GOLD_BLOCK)
+                        && world.getBlockState(gap).is(Blocks.EMERALD_BLOCK), "mirror placement" + flags);
+                check(command(alice, "unplace") == 1 && world.getBlockState(steps) == stair
+                        && world.getBlockState(gold).is(Blocks.STONE), "mirror undo" + flags);
+            }
+        }
+        check(command(alice, "place " + id + " mirrorx mirrorz") == 0
+                && command(alice, "place " + id + " mirrory") == 0
+                && command(alice, "place " + id + " 90 180") == 0
+                && !PlacementUndo.available(alice), "reject ambiguous or unknown transforms before placement");
     }
 
     private void history() throws Exception {

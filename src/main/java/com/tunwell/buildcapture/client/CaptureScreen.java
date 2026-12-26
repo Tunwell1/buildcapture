@@ -360,7 +360,8 @@ public final class CaptureScreen extends Screen {
             this.minecraft.player.displayClientMessage(new TranslationTextComponent(
                     blueprint ? "buildcapture.plan.hint" : "buildcapture.capture.preview_hint", entry.id().toString(),
                     CaptureKeys.FACE_EDIT.getTranslatedKeyMessage(),
-                    CaptureKeys.WHEEL_VERTICAL.getTranslatedKeyMessage()), false);
+                    CaptureKeys.WHEEL_VERTICAL.getTranslatedKeyMessage(),
+                    CaptureKeys.PREVIEW_MIRROR.getTranslatedKeyMessage()), false);
         }
     }
 

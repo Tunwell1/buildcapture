@@ -95,8 +95,8 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
             if (replacement != block.state) block = new Template.BlockInfo(block.pos, replacement, null);
         }
         ServerWorld world = (ServerWorld) reader;
-        if (!overflow && (block.nbt != null
-                || world.getBlockState(block.pos) != block.state.rotate(settings.getRotation()))) {
+        if (!overflow && (block.nbt != null || world.getBlockState(block.pos) !=
+                block.state.mirror(settings.getMirror()).rotate(settings.getRotation()))) {
             if (before.size() >= limit) {
                 overflow = true;
                 before.clear();
