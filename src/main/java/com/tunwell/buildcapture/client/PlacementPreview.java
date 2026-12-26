@@ -1,13 +1,14 @@
 package com.tunwell.buildcapture.client;
 
 import com.tunwell.buildcapture.capture.MaterialPalette;
+import com.tunwell.buildcapture.capture.PlacementMode;
+import com.tunwell.buildcapture.capture.PlacementRequest;
 import com.tunwell.buildcapture.capture.PlacementTransform;
 import com.tunwell.buildcapture.capture.StructureActions;
 import com.tunwell.buildcapture.capture.StructureCatalog;
 import com.tunwell.buildcapture.core.FaceAnchor;
 import com.tunwell.buildcapture.network.ModNetwork;
 import com.tunwell.buildcapture.network.PreviewRequestPacket;
-import com.tunwell.buildcapture.network.StructureActionPacket;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.Minecraft;
@@ -45,7 +46,7 @@ public final class PlacementPreview {
     private static PlacementTransform transform = PlacementTransform.IDENTITY;
     @Nullable private static Direction snappedFace;
     private static FaceAnchor anchor = FaceAnchor.CENTER;
-    private static boolean skipAir;
+    private static PlacementMode mode = PlacementMode.INCLUDE_AIR;
     private static boolean blueprint;
     private static Map<Block, Block> changes = Collections.emptyMap();
 
@@ -70,12 +71,19 @@ public final class PlacementPreview {
         return transform;
     }
 
-    static boolean skipAir() {
-        return skipAir;
+    static PlacementMode mode() {
+        return mode;
+    }
+
+    static PlacementRequest request(boolean allowOverflow) {
+        return new PlacementRequest(transform, origin, mode, changes, false, allowOverflow);
     }
 
     static void toggleAir() {
-        if (active() && !blueprint) skipAir = !skipAir;
+        if (active() && !blueprint) {
+            mode = mode.next();
+            PreviewSurvey.changed();
+        }
     }
 
     @Nullable
@@ -107,6 +115,7 @@ public final class PlacementPreview {
         snappedFace = block.getDirection();
         anchor = FaceAnchor.CENTER;
         origin = block.getBlockPos().relative(snappedFace).subtract(anchorOffset());
+        PreviewSurvey.changed();
     }
 
     static void cycleAnchor() {
@@ -114,6 +123,7 @@ public final class PlacementPreview {
         BlockPos fixed = contact();
         anchor = anchor.next(size(), snappedFace.getAxis().ordinal(), snappedFace.getAxisDirection().getStep());
         origin = fixed.subtract(anchorOffset());
+        PreviewSurvey.changed();
     }
 
     /** Block list from the server, or {@code null} while loading or when it is too large. */
@@ -134,7 +144,7 @@ public final class PlacementPreview {
         return blueprint;
     }
 
-    public static void start(StructureCatalog.Entry entry, int rotation, boolean ignoreAir, boolean plan,
+    public static void start(StructureCatalog.Entry entry, int rotation, PlacementMode placementMode, boolean plan,
                              Map<Block, Block> replacements) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) {
@@ -147,7 +157,7 @@ public final class PlacementPreview {
         sizeY = Math.max(1, size.getY());
         sizeZ = Math.max(1, size.getZ());
         transform = new PlacementTransform(rotation, Mirror.NONE);
-        skipAir = ignoreAir;
+        mode = placementMode;
         blueprint = plan;
         changes = new HashMap<>(replacements);
         reset();
@@ -172,6 +182,7 @@ public final class PlacementPreview {
         anchor = FaceAnchor.CENTER;
         origin = defaultOrigin(minecraft);
         clamp();
+        PreviewSurvey.changed();
     }
 
     public static void move(int dx, int dy, int dz) {
@@ -180,6 +191,7 @@ public final class PlacementPreview {
         }
         origin = origin.offset(dx, dy, dz);
         if (dy != 0) clamp();
+        PreviewSurvey.changed();
     }
 
     /** Moves along the player's horizontal facing. */
@@ -228,6 +240,7 @@ public final class PlacementPreview {
         transform = next;
         origin = fixed.subtract(anchorOffset());
         if (ghost != null) ghost.rebuild(transform);
+        PreviewSurvey.changed();
     }
 
     public static void confirm() {
@@ -245,9 +258,7 @@ public final class PlacementPreview {
             stop();
             return;
         }
-        ModNetwork.CHANNEL.sendToServer(
-                StructureActionPacket.place(id, transform, origin, skipAir, changes));
-        stop();
+        PreviewSurvey.confirm();
     }
 
     public static void stop() {
@@ -256,7 +267,8 @@ public final class PlacementPreview {
         ghost = null;
         transform = PlacementTransform.IDENTITY;
         snappedFace = null;
-        skipAir = false;
+        mode = PlacementMode.INCLUDE_AIR;
+        PreviewSurvey.changed();
         blueprint = false;
         changes = Collections.emptyMap();
     }
@@ -282,6 +294,7 @@ public final class PlacementPreview {
         PlacementPreview.sizeZ = sizeZ;
         if (snappedFace != null) origin = fixed.subtract(anchorOffset());
         else clamp();
+        PreviewSurvey.changed();
         if ((blueprint || !changes.isEmpty()) && (limited || positions.length == 0 || palette.length == 0
                 || positions.length != indexes.length)) {
             planMessage(limited ? "large" : "empty");

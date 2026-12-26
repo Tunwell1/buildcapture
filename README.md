@@ -1,4 +1,4 @@
-# Build Capture 1.4.0-alpha.2
+# Build Capture 1.4.0-alpha.3
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5-62B47A?style=flat-square)
 ![Forge](https://img.shields.io/badge/Forge-36.2.42%2B-orange?style=flat-square)
@@ -11,7 +11,25 @@ Save a Minecraft build as a vanilla `.nbt` structure, take it to another world a
 
 **[Quick start](#quick-start) · [Library and palette](#in-game-browser) · [Live blueprints](#live-blueprints) · [Commands](#commands) · [Build from source](#building-from-source)**
 
-## In development: snap and mirror
+## In development: safer placement
+
+Select **Place** and pause over a spot. The server counts additions, replacements, protected blocks and skipped cells. **Red** outlines mark existing blocks that would change or disappear. **Purple** marks protected block entities, including chests, barrels and furnaces. Press `J` to compare modes before you paste.
+
+<p align="center">
+  <img src="screenshots/14-paste-impact.jpg" width="49%" alt="Red replacement outlines and purple protected storage under the bridge preview">
+  <img src="screenshots/15-air-only.jpg" width="49%" alt="The same bridge in Air only mode with zero replacements">
+</p>
+<p align="center"><em>Same bridge, same spot. Air only keeps the existing stonework. Both modes leave the chest and barrel alone.</em></p>
+
+| Mode | Template air | Occupied destination |
+| --- | --- | --- |
+| Include air | Clears gaps | Replaces ordinary blocks |
+| Skip air (`noair`) | Ignored | Replaces ordinary blocks under the build |
+| Air only (`aironly`) | Ignored | Keeps every occupied cell, including water and plants |
+
+For example, `/capture place house/wing 90 aironly` fills empty space without replacing terrain. Air only also skips template entities. All modes protect existing block entities by default. Only the command can opt into replacing them with `replacecontainers`, which cannot be combined with `aironly`.
+
+### Snap and mirror
 
 Line up a bridge with a riverbank or attach a balcony to a wall. Start **Place** or **Blueprint**, aim at a block face and press `G`. The preview snaps against that face, with an amber outline marking the contact point. Press `H` to try a corner instead of the center. `R` rotates the build around the marked point.
 
@@ -56,10 +74,10 @@ You can also run `/capture place house/wing 90 mirrorx noair`. This mirrors the 
 
 1. Install Forge 1.16.5.
 2. [Build this development version from source](#building-from-source). For published builds, see [GitHub Releases](https://github.com/Tunwell1/buildcapture/releases) or [CurseForge](https://www.curseforge.com/minecraft/mc-mods/build-capture/files).
-3. Put `buildcapture-1.4.0-alpha.2+mc1.16.5+forge.jar` in the `mods` folder of your singleplayer installation or server. Install it on multiplayer clients too for the visual tools.
+3. Put `buildcapture-1.4.0-alpha.3+mc1.16.5+forge.jar` in the `mods` folder of your singleplayer installation or server. Install it on multiplayer clients too for the visual tools.
 4. Start the game. `/capture` needs operator (permission level 2).
 
-**Upgrading from 1.3.0?** This alpha uses network protocol **10**. Update the server and all clients running Build Capture together. Players without the client mod can still join.
+**Upgrading from an earlier build?** This alpha uses network protocol **11**. Update the server and all clients running Build Capture together. Players without the client mod can still join.
 
 ## Quick start
 
@@ -80,7 +98,7 @@ You can also run `/capture place house/wing 90 mirrorx noair`. This mirrors the 
 | `/capture shrink <direction> [blocks]` | Shrink it from one side; the box keeps at least one block. |
 | `/capture move <direction> [blocks]` | Move the whole box without changing its size. |
 | `/capture save <name>` | Save the box as a datapack structure. |
-| `/capture place <name> [90\|180\|270] [mirrorx\|mirrorz] [noair]` | Place a capture in front of you. Mirror before rotation. `noair` keeps existing blocks in gaps. Options work in any order. |
+| `/capture place <name> [90\|180\|270] [mirrorx\|mirrorz] [noair\|aironly] [replacecontainers] [noundo]` | Place a capture in front of you. Mirror before rotation. Press Tab for available options. |
 | `/capture unplace` | Undo your last placement in this session, in its original dimension. |
 | `/capture history <name>` | List up to 20 world and 20 library backups, newest first in each group. Click to fill in a restore command. |
 | `/capture restore <name> <version>` | Restore a version from history to the world and configured library. Works for deleted structures too. |
@@ -106,7 +124,7 @@ Everything can be rebound under **Controls → "Build Capture"**.
 | `C` | Open the structure browser. |
 | `G` | Snap the preview to any block face up to 64 blocks away. |
 | `H` | After snapping, cycle through the center and distinct corners of the contact face. |
-| `J` | Switch between **Include air** and **Skip air** during a paste preview. |
+| `J` | Cycle **Include air**, **Skip air** and **Air only** during a paste preview. |
 | `M` | Cycle the placement or blueprint preview through X mirror, Z mirror and off. |
 | `B` | Open materials and layer controls for a pinned blueprint. |
 | `Home` | Bring the preview back in front of you. After pinning a guide, resume automatic layers. |
@@ -176,7 +194,7 @@ Up to 64 swaps apply together to the current selection; choosing another build o
 
 - **Import .nbt** opens the system file dialog; you can also drop `.nbt` files onto the game window. The file is uploaded to the server in chunks, validated there, and written to both the world datapack and the shared library under a free id (`castle.nbt` → `buildcapture:castle`, or `buildcapture:castle_2` if taken). Only operators can import.
 - **Delete** removes the entry from both places, keeping a backup, and asks for a second click first.
-- **Include air / Skip air** controls whether air in a template clears the destination. For example, `/capture place castle/tower 90 noair` turns the tower and keeps the ground in its empty corners.
+- **Include air / Skip air / Air only** sets the initial [placement mode](#in-development-safer-placement). You can change it with `J` during the preview.
 - **Undo placement** restores the blocks and block inventories your last placement replaced. It is independent of **Undo file**, which reverts your last save, import, delete or version restore.
 - **History** lets you pick a timestamp from the World or Library tab and press **Restore**. The current version is backed up before replacement.
 - **Open library folder** opens `buildcapture_structures` in the file manager (only meaningful when the server runs on your own machine).
@@ -186,6 +204,10 @@ Uploading is capped by `capture.importMaxMb`. The server validates library chang
 ## Preview and placement
 
 **Place** starts a placement preview instead of dropping the build at once. The structure is drawn as translucent block models inside a green footprint box. A red box means the preview is outside the build height or the paste origin is more than 256 blocks from you. You can adjust it and try again. Structures over 150,000 blocks fall back to the box alone.
+
+**Checking terrain.** The server inspects loaded chunks after you stop moving the preview. The panel flags incomplete counts when chunks are missing. It draws up to 256 outlines per color; the counts cover all checked cells. The survey includes template air, rotations, mirrors and material changes. It counts direct block edits, not entities or later physics such as flowing water. The server checks the actual destination again during placement.
+
+**Undo limit.** If the edit exceeds the server's limit, normal confirmation stops. Hold `Shift` and right-click to place without undo, or add `noundo` to the command. If the edit grows past the limit after the survey, the server stops before writing any blocks. A paste that changes nothing keeps your previous undo.
 
 **Snapping.** Aim at the top, side or underside of a block and press `G`. The preview box sits flush against the face. The panel now shows the amber cell's coordinates instead of the minimum corner. `H` changes which part of the preview touches that cell. For even lengths, the center uses the lower of the two middle coordinates. Arrow keys move the contact point with the build. `Home` clears the snap and restores the starting position relative to you, keeping rotation, mirror, palette and air settings.
 
@@ -226,7 +248,7 @@ Before a capture overwrites an existing structure, the old file is copied to `<w
 | `capture.clearAfterSave` | `true` | Drop the selection after a successful save. |
 | `capture.importMaxMb` | 16 | Largest `.nbt` file the browser accepts (1–64 MB). |
 | `capture.previewMaxBlocks` | 150 000 | Largest build drawn block by block in the preview (1 000–150 000); bigger builds show only the box. |
-| `capture.undoMaxBlocks` | 150 000 | Changed blocks remembered per player (1–1 000 000). Larger placements still work and report that they cannot be undone. |
+| `capture.undoMaxBlocks` | 150 000 | Changed blocks remembered per player (1–1 000 000). Larger placements require `Shift` + right-click or `noundo`. |
 | `capture.previewTranslucent` | `true` | Draw the ghost as translucent models; `false` makes it solid. The geometry is cached either way. |
 
 There is no per-side cap on the selection: the box is limited only by the build height.

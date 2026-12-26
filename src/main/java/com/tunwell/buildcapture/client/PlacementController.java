@@ -10,6 +10,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
@@ -43,6 +44,11 @@ public final class PlacementController {
     }
 
     @SubscribeEvent
+    public static void onTick(TickEvent.ClientTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) PreviewSurvey.tick();
+    }
+
+    @SubscribeEvent
     public static void onScreenOpening(GuiOpenEvent event) {
         if (event.getGui() == null) {
             // A key typed into a screen can leave a queued click behind when the
@@ -65,6 +71,10 @@ public final class PlacementController {
     @SubscribeEvent
     public static void onScroll(InputEvent.MouseScrollEvent event) {
         if (!PlacementPreview.active() || Minecraft.getInstance().screen != null) {
+            return;
+        }
+        if (PreviewSurvey.placing()) {
+            event.setCanceled(true);
             return;
         }
         double delta = event.getScrollDelta();
@@ -135,7 +145,7 @@ public final class PlacementController {
             }
             return;
         }
-        if (!PlacementPreview.active() || minecraft.screen != null) {
+        if (!PlacementPreview.active() || minecraft.screen != null || PreviewSurvey.placing()) {
             return;
         }
         // KeyInputEvent is a notification, not a cancelable event. The binding

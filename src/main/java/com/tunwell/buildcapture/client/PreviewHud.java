@@ -2,6 +2,7 @@ package com.tunwell.buildcapture.client;
 
 import com.mojang.blaze3d.matrix.MatrixStack;
 import com.tunwell.buildcapture.BuildCapture;
+import com.tunwell.buildcapture.capture.PlacementImpact;
 import com.tunwell.buildcapture.capture.PlacementTransform;
 import com.tunwell.buildcapture.core.FaceAnchor;
 import net.minecraft.client.Minecraft;
@@ -18,6 +19,7 @@ final class PreviewHud {
     private static final int MUTED = 0xFFB7CDDB;
     private static final int GOLD = 0xFFFFCC56;
     private static final int ERROR = 0xFFFF756F;
+    private static final int PROTECTED = 0xFFC5A2FF;
 
     private PreviewHud() { }
 
@@ -30,9 +32,13 @@ final class PreviewHud {
         boolean invalid = height || PlacementPreview.tooFar();
         int accent = invalid ? ERROR : plan ? 0xFF5DE8FF : 0xFF6BF5B0;
         int right = Math.min(226, mc.getWindow().getGuiScaledWidth() - 14);
-        AbstractGui.fill(stack, 7, 7, right + 7, 101, 0xE5111D29);
-        AbstractGui.fill(stack, 7, 7, 9, 101, accent);
-        AbstractGui.fill(stack, 15, 81, right, 82, 0xFF344D60);
+        PlacementImpact report = PreviewSurvey.impact();
+        boolean showReport = !plan && !invalid && report != null;
+        int bottom = showReport ? 107 : 81;
+        if (showReport && (report.overflow() || report.unknown > 0)) bottom += 13;
+        AbstractGui.fill(stack, 7, 7, right + 7, bottom + 20, 0xE5111D29);
+        AbstractGui.fill(stack, 7, 7, 9, bottom + 20, accent);
+        AbstractGui.fill(stack, 15, bottom, right, bottom + 1, 0xFF344D60);
 
         FontRenderer font = mc.font;
         int[] size = PlacementPreview.size();
@@ -45,17 +51,33 @@ final class PreviewHud {
         row(stack, font, right, 27, "X " + pos.getX() + "   Y " + pos.getY() + "   Z " + pos.getZ(),
                 WHITE, point, anchor == null ? MUTED : GOLD);
         PlacementTransform transform = PlacementPreview.transform();
-        String air = plan ? text("guide") : key(CaptureKeys.PREVIEW_AIR) + " " + new TranslationTextComponent(
-                PlacementPreview.skipAir() ? "buildcapture.capture.gui.skip_air" : "buildcapture.capture.gui.include_air").getString();
+        String air = plan ? text("guide") : key(CaptureKeys.PREVIEW_AIR) + " "
+                + new TranslationTextComponent(PlacementPreview.mode().key).getString();
         row(stack, font, right, 41, key(CaptureKeys.PREVIEW_ROTATE) + " " + transform.steps * 90 + "°   "
                 + key(CaptureKeys.PREVIEW_MIRROR) + " " + text("mirror", transform.mirrorAxis()), WHITE, air, accent);
         row(stack, font, right, 55, key(CaptureKeys.PREVIEW_SNAP) + " " + text("snap"), MUTED,
                 key(CaptureKeys.PREVIEW_ANCHOR) + " " + text("anchor"), anchor == null ? 0xFF778997 : GOLD);
         row(stack, font, right, 68, text("wheel", key(CaptureKeys.WHEEL_VERTICAL)), MUTED,
                 key(CaptureKeys.AUTO_LAYER) + " " + text("reset"), MUTED);
-        String action = invalid ? text(height ? "height" : "distance")
-                : text(plan ? "pin" : "place", CaptureKeys.label(CaptureKeys.SAVE));
-        row(stack, font, right, 87, action, accent, text("cancel"), MUTED);
+        if (showReport) {
+            row(stack, font, right, 81, text("added", report.added), accent,
+                    text("replaced", report.replaced), report.replaced > 0 ? ERROR : MUTED);
+            row(stack, font, right, 94, text("protected", report.protectedCount),
+                    report.protectedCount > 0 ? PROTECTED : MUTED, text("skipped", report.skipped), MUTED);
+            if (report.overflow() || report.unknown > 0) {
+                String warning = report.overflow() ? text("overflow", report.limit) : text("unknown", report.unknown);
+                font.drawShadow(stack, warning, 15, 107, report.overflow() ? ERROR : GOLD);
+            }
+        }
+        String action;
+        if (invalid) action = text(height ? "height" : "distance");
+        else if (plan) action = text("pin", CaptureKeys.label(CaptureKeys.SAVE));
+        else if (PreviewSurvey.placing()) action = text("placing");
+        else if (report == null) action = text(PreviewSurvey.failed() ? "failed" : "checking");
+        else if (report.overflow()) action = text("force");
+        else action = text("place", CaptureKeys.label(CaptureKeys.SAVE));
+        row(stack, font, right, bottom + 6, action, showReport && report.overflow() ? ERROR : accent,
+                PreviewSurvey.placing() ? "" : text("cancel"), MUTED);
     }
 
     private static void row(MatrixStack stack, FontRenderer font, int right, int y,

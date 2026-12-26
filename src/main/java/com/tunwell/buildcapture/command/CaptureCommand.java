@@ -5,6 +5,8 @@ import com.tunwell.buildcapture.capture.CaptureBackups;
 import com.tunwell.buildcapture.capture.CaptureExporter;
 import com.tunwell.buildcapture.capture.CaptureSelection;
 import com.tunwell.buildcapture.capture.CaptureUndo;
+import com.tunwell.buildcapture.capture.PlacementMode;
+import com.tunwell.buildcapture.capture.PlacementRequest;
 import com.tunwell.buildcapture.capture.PlacementTransform;
 import com.tunwell.buildcapture.capture.PlacementUndo;
 import com.tunwell.buildcapture.capture.StructureHistory;
@@ -25,7 +27,6 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import net.minecraft.block.Block;
 import net.minecraft.command.CommandSource;
 import net.minecraft.command.Commands;
 import net.minecraft.entity.player.ServerPlayerEntity;
@@ -58,7 +59,6 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
@@ -406,16 +406,24 @@ public final class CaptureCommand {
         }
     }
 
-    public static int placeAt(ServerPlayerEntity player, @Nullable ResourceLocation id,
-                              PlacementTransform transform, BlockPos origin, boolean skipAir, Map<Block, Block> changes) {
+    public static int placeAt(ServerPlayerEntity player, @Nullable ResourceLocation id, PlacementRequest request) {
         CommandSource source = player.createCommandSourceStack();
-        StructureActions.PlaceStatus status = StructureActions.place(player, id, transform, origin, skipAir, changes);
+        StructureActions.PlaceStatus status = StructureActions.place(player, id, request, null);
         switch (status) {
+            case UNDO_LIMIT:
+                source.sendFailure(Messages.forSource(source, "buildcapture.capture.undo_limit",
+                        BuildCaptureConfig.CAPTURE_UNDO_MAX_BLOCKS.get()));
+                return 0;
+            case UNCHANGED:
+                source.sendFailure(Messages.forSource(source, "buildcapture.capture.unchanged"));
+                return 0;
             case INVALID_PALETTE:
                 source.sendFailure(Messages.forSource(source, "buildcapture.palette.invalid"));
                 return 0;
             case PLACED_NO_UNDO:
             case PLACED:
+                BlockPos origin = request.origin;
+                PlacementTransform transform = request.transform;
                 String key = status == StructureActions.PlaceStatus.PLACED
                         ? "buildcapture.capture.placed" : "buildcapture.capture.placed_no_undo";
                 source.sendSuccess(Messages.forSource(source, key, id.toString(),
@@ -449,7 +457,9 @@ public final class CaptureCommand {
         private String name;
         private int steps;
         private Mirror mirror = Mirror.NONE;
-        private boolean skipAir;
+        private PlacementMode mode = PlacementMode.INCLUDE_AIR;
+        private boolean replaceContainers;
+        private boolean allowOverflow;
 
         @Nullable
         private static PlaceOptions parse(String raw) {
@@ -458,8 +468,14 @@ public final class CaptureCommand {
             options.name = words[0];
             for (int i = 1; i < words.length; i++) {
                 String word = words[i];
-                if (!options.skipAir && word.equals("noair")) {
-                    options.skipAir = true;
+                if (options.mode == PlacementMode.INCLUDE_AIR && word.equals("noair")) {
+                    options.mode = PlacementMode.SKIP_AIR;
+                } else if (options.mode == PlacementMode.INCLUDE_AIR && !options.replaceContainers && word.equals("aironly")) {
+                    options.mode = PlacementMode.AIR_ONLY;
+                } else if (!options.replaceContainers && options.mode != PlacementMode.AIR_ONLY && word.equals("replacecontainers")) {
+                    options.replaceContainers = true;
+                } else if (!options.allowOverflow && word.equals("noundo")) {
+                    options.allowOverflow = true;
                 } else if (options.mirror == Mirror.NONE && (word.equals("mirrorx") || word.equals("mirrorz"))) {
                     options.mirror = word.equals("mirrorx") ? Mirror.FRONT_BACK : Mirror.LEFT_RIGHT;
                 } else if (options.steps == 0 && (word.equals("90") || word.equals("180") || word.equals("270"))) {
@@ -480,8 +496,9 @@ public final class CaptureCommand {
         }
         ServerPlayerEntity player = source.getPlayerOrException();
         BlockPos origin = player.blockPosition().relative(player.getDirection(), 2).below();
-        return placeAt(player, parseId(options.name), new PlacementTransform(options.steps, options.mirror),
-                origin, options.skipAir, Collections.emptyMap());
+        return placeAt(player, parseId(options.name), new PlacementRequest(
+                new PlacementTransform(options.steps, options.mirror), origin, options.mode,
+                Collections.emptyMap(), options.replaceContainers, options.allowOverflow));
     }
 
     public static int unplace(ServerPlayerEntity player) {
@@ -578,7 +595,8 @@ public final class CaptureCommand {
         int start = raw.lastIndexOf(' ') + 1;
         if (start == 0) return suggestIds(context, builder);
         SuggestionsBuilder next = builder.createOffset(builder.getStart() + start);
-        for (String option : new String[]{"90", "180", "270", "mirrorx", "mirrorz", "noair"}) {
+        for (String option : new String[]{"90", "180", "270", "mirrorx", "mirrorz", "noair", "aironly",
+                "replacecontainers", "noundo"}) {
             if (option.startsWith(next.getRemaining()) && PlaceOptions.parse(raw.substring(0, start) + option) != null) {
                 next.suggest(option);
             }

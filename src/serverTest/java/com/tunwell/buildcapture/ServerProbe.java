@@ -223,6 +223,7 @@ public final class ServerProbe {
         placements();
         palette();
         mirrors();
+        safePlacement();
         try (java.util.stream.Stream<Path> files = Files.walk(Paths.get("."))) {
             check(files.noneMatch(p -> p.getFileName().toString().matches("(restore|undo)-.*\\.tmp")),
                     "transaction temp files cleaned");
@@ -356,7 +357,11 @@ public final class ServerProbe {
         world.setBlockAndUpdate(target, Blocks.CHEST.defaultBlockState());
         ChestTileEntity chest = (ChestTileEntity) world.getBlockEntity(target);
         chest.setItem(0, new ItemStack(Items.DIAMOND, 8));
-        command(alice, "place " + id);
+        check(command(alice, "place " + id) == 1 && world.getBlockEntity(target) == chest
+                && chest.getItem(0).getCount() == 8 && world.getBlockState(target.east(2)).is(Blocks.GOLD_BLOCK)
+                && command(alice, "unplace") == 1 && world.getBlockEntity(target) == chest,
+                "default protection leaves chest intact while pasting and undoing neighbors");
+        check(command(alice, "place " + id + " replacecontainers") == 1, "explicit inventory replacement");
         check(command(bob, "unplace") == 0 && PlacementUndo.available(alice), "other player cannot undo placement");
         check(world.getEntitiesOfClass(ItemEntity.class, new AxisAlignedBB(target)).isEmpty(),
                 "no duplicate inventory drops on placement");
@@ -387,16 +392,83 @@ public final class ServerProbe {
         world.addFreshEntity(stand);
         CaptureSelection.setBounds(alice, start, start.above().east(2));
         command(alice, "save " + id);
-        command(alice, "place " + id + " noair");
         AxisAlignedBB box = new AxisAlignedBB(target.above()).inflate(0.25);
+        PlacementImpact survey = survey(id, target, PlacementMode.SKIP_AIR);
+        check(survey.replaced == 2 && world.getEntitiesOfClass(ArmorStandEntity.class, box).isEmpty()
+                && world.getBlockState(target).is(Blocks.STONE), "read-only survey spawns no template entities");
+        check(command(alice, "place " + id + " aironly") == 0
+                && world.getEntitiesOfClass(ArmorStandEntity.class, box).isEmpty(), "aironly does not duplicate entities");
+        command(alice, "place " + id + " noair");
         List<ArmorStandEntity> copies = world.getEntitiesOfClass(ArmorStandEntity.class, box);
         check(copies.size() == 1 && command(alice, "unplace") == 1 && copies.get(0).removed && !stand.removed,
                 "only the spawned copy is removed");
         stand.remove();
         ResourceLocation large = id("overflow");
         save(alice, large, 10);
-        check(BuildCaptureConfig.CAPTURE_UNDO_MAX_BLOCKS.get() == 8
-                && StructureActions.place(alice, large, 0, target.above(10), true) == StructureActions.PlaceStatus.PLACED_NO_UNDO
-                && !PlacementUndo.available(alice), "over-limit placement has no partial undo");
+        BlockPos dest = target.above(10);
+        world.setBlockAndUpdate(dest, Blocks.GOLD_BLOCK.defaultBlockState());
+        survey = survey(large, dest, PlacementMode.SKIP_AIR);
+        check(survey.limit == 8 && survey.added == 8 && !survey.overflow(), "exact undo limit excludes matching blocks");
+        world.setBlockAndUpdate(dest, Blocks.STONE.defaultBlockState());
+        check(StructureActions.place(alice, large, 0, dest, true) == StructureActions.PlaceStatus.UNDO_LIMIT
+                && world.getBlockState(dest).is(Blocks.STONE) && world.getBlockState(dest.east(2)).isAir()
+                && !PlacementUndo.available(alice), "changed terrain exceeds limit: no partial paste");
+        survey = survey(large, dest, PlacementMode.SKIP_AIR);
+        check(survey.overflow() && survey.replaced == 1 && survey.added == 8, "overflow counted before placement");
+        check(command(alice, "place " + large + " noair") == 0 && command(alice, "place " + large + " noair noundo") == 1
+                && !PlacementUndo.available(alice), "explicit over-limit placement has no partial undo");
+    }
+
+    private PlacementImpact survey(ResourceLocation id, BlockPos pos, PlacementMode mode) {
+        PlacementImpact impact = new PlacementImpact(BuildCaptureConfig.CAPTURE_UNDO_MAX_BLOCKS.get());
+        PlacementRequest request = new PlacementRequest(PlacementTransform.IDENTITY, pos, mode,
+                Collections.emptyMap(), false, false);
+        if (StructureActions.place(alice, id, request, impact) != StructureActions.PlaceStatus.SURVEYED)
+            throw new AssertionError("Survey failed: " + id);
+        return impact;
+    }
+
+    private void safePlacement() throws Exception {
+        ResourceLocation id = id("safe");
+        BlockPos src = start.above(20);
+        world.setBlockAndUpdate(src, Blocks.STONE.defaultBlockState());
+        world.setBlockAndUpdate(src.east(2), Blocks.GOLD_BLOCK.defaultBlockState());
+        world.setBlockAndUpdate(src.east(3), Blocks.GLASS.defaultBlockState());
+        CaptureSelection.setBounds(alice, src, src.east(3));
+        command(alice, "save " + id);
+        world.setBlockAndUpdate(target, Blocks.AIR.defaultBlockState());
+        world.setBlockAndUpdate(target.east(), Blocks.BRICKS.defaultBlockState());
+        world.setBlockAndUpdate(target.east(2), Blocks.BARREL.defaultBlockState());
+        world.setBlockAndUpdate(target.east(3), Blocks.WATER.defaultBlockState());
+        PlacementImpact full = survey(id, target, PlacementMode.INCLUDE_AIR);
+        check(full.added == 1 && full.replaced == 2 && full.protectedCount == 1 && full.unknown == 0
+                && full.protectedBlocks.contains(target.east(2)) && full.replacements.contains(target.east())
+                && full.replacements.contains(target.east(3)), "survey includes air clears, fluids and protected barrels");
+        PlacementImpact skip = survey(id, target, PlacementMode.SKIP_AIR);
+        check(skip.added == 1 && skip.replaced == 1 && skip.protectedCount == 1,
+                "skip air excludes clears from impact");
+        PlacementImpact only = survey(id, target, PlacementMode.AIR_ONLY);
+        check(only.added == 1 && only.replaced == 0 && only.skipped == 1 && only.protectedCount == 1,
+                "air only skips water and tracks protection separately");
+        check(command(alice, "place " + id + " aironly noair") == 0
+                && command(alice, "place " + id + " replacecontainers aironly") == 0, "ambiguous modes rejected");
+        check(command(alice, "place " + id + " aironly") == 1 && world.getBlockState(target).is(Blocks.STONE)
+                && world.getBlockState(target.east()).is(Blocks.BRICKS) && world.getBlockState(target.east(2)).is(Blocks.BARREL)
+                && world.getBlockState(target.east(3)).is(Blocks.WATER), "aironly fills gaps without touching other cells");
+        world.setBlockAndUpdate(target.east(3), Blocks.CHEST.defaultBlockState());
+        check(command(alice, "place " + id + " aironly") == 0 && command(alice, "unplace") == 1
+                && world.getBlockState(target).isAir() && world.getBlockState(target.east(3)).is(Blocks.CHEST),
+                "empty paste preserves previous undo and skipped blocks stay editable");
+        world.setBlockAndUpdate(target.east(), Blocks.CHEST.defaultBlockState());
+        check(command(alice, "place " + id) == 1 && world.getBlockState(target.east()).is(Blocks.CHEST)
+                && world.getBlockState(target.east(3)).is(Blocks.CHEST) && command(alice, "unplace") == 1,
+                "new containers protected after survey under both air and solid template cells");
+        PlacementRequest mirror = new PlacementRequest(new PlacementTransform(1, net.minecraft.util.Mirror.FRONT_BACK),
+                target, PlacementMode.SKIP_AIR, Collections.singletonMap(Blocks.STONE, Blocks.DIAMOND_BLOCK), false, false);
+        world.setBlockAndUpdate(target.south(3), Blocks.DIAMOND_BLOCK.defaultBlockState());
+        PlacementImpact rotated = new PlacementImpact(8);
+        check(StructureActions.place(alice, id, mirror, rotated) == StructureActions.PlaceStatus.SURVEYED
+                && !rotated.replacements.contains(target.south(3)) && !rotated.replacements.contains(target.south(2))
+                && rotated.added + rotated.replaced == 2, "mirrored survey compares final palette after rotation");
     }
 }

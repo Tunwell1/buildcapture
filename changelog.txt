@@ -1,6 +1,20 @@
 Build Capture changelog
 =======================
 
+1.4.0-alpha.3
+-------------
+
+- Preview direct changes on the server: red outlines for replacements and
+  clears, purple outlines for protected block entities. Counts include loaded
+  chunks and reflect palette changes, rotations and mirroring.
+- J cycles Include air, Skip air and Air only. The new aironly command option
+  fills empty cells without overwriting terrain or spawning template entities.
+- Existing block entities are protected by default. The replacecontainers
+  command option allows replacement outside Air only mode.
+- Over-limit pastes stop before writing unless explicitly allowed with
+  Shift + right-click or noundo. Empty pastes preserve the last undo.
+- Network protocol 11: update the server and clients using the mod together.
+
 1.4.0-alpha.2
 -------------
 

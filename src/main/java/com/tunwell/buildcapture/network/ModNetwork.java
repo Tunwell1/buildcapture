@@ -3,12 +3,14 @@ package com.tunwell.buildcapture.network;
 import com.tunwell.buildcapture.BuildCapture;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.network.NetworkRegistry;
+import net.minecraftforge.fml.network.NetworkDirection;
 import net.minecraftforge.fml.network.simple.SimpleChannel;
 
+import java.util.Optional;
 import java.util.function.Predicate;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "10";
+    private static final String PROTOCOL = "11";
 
     // The capture commands run on the server, so the channel must also accept
     // clients that do not have the mod: they cannot render the box, but they can
@@ -110,5 +112,7 @@ public final class ModNetwork {
                 HistoryPacket::decode, HistoryPacket::handle);
         CHANNEL.registerMessage(12, ThumbnailPacket.class, ThumbnailPacket::encode,
                 ThumbnailPacket::decode, ThumbnailPacket::handle);
+        CHANNEL.registerMessage(13, PlacementReportPacket.class, PlacementReportPacket::encode,
+                PlacementReportPacket::decode, PlacementReportPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 }

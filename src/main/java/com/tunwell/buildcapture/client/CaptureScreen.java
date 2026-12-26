@@ -2,6 +2,7 @@ package com.tunwell.buildcapture.client;
 
 import com.mojang.blaze3d.matrix.MatrixStack;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.tunwell.buildcapture.capture.PlacementMode;
 import com.tunwell.buildcapture.capture.StructureCatalog;
 import com.tunwell.buildcapture.network.ModNetwork;
 import com.tunwell.buildcapture.network.StructureActionPacket;
@@ -67,7 +68,7 @@ public final class CaptureScreen extends Screen {
     private Button undoButton;
     private Button unplaceButton;
     private Button historyButton;
-    private boolean skipAir;
+    private PlacementMode mode = PlacementMode.INCLUDE_AIR;
 
     private int left;
     private int top;
@@ -168,7 +169,7 @@ public final class CaptureScreen extends Screen {
         }));
         addButton(new Button(listLeft + (buttonWidth + 4) * 2, bottom1, buttonWidth, 18,
                 airLabel(), button -> {
-            skipAir = !skipAir;
+            mode = mode.next();
             button.setMessage(airLabel());
         }));
         paletteButton = addButton(new Button(listLeft + (buttonWidth + 4) * 3, bottom1,
@@ -233,8 +234,7 @@ public final class CaptureScreen extends Screen {
     }
 
     private ITextComponent airLabel() {
-        return new TranslationTextComponent(skipAir ? "buildcapture.capture.gui.skip_air"
-                : "buildcapture.capture.gui.include_air");
+        return new TranslationTextComponent(mode.key);
     }
 
     public void showHistory(String id, List<String> world, List<String> library) {
@@ -354,7 +354,7 @@ public final class CaptureScreen extends Screen {
             }
             return;
         }
-        PlacementPreview.start(entry, rotationSteps, skipAir, blueprint, changes);
+        PlacementPreview.start(entry, rotationSteps, mode, blueprint, changes);
         onClose();
     }
 

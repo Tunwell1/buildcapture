@@ -2,7 +2,6 @@ package com.tunwell.buildcapture.capture;
 
 import com.tunwell.buildcapture.BuildCapture;
 import com.tunwell.buildcapture.config.BuildCaptureConfig;
-import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
@@ -41,8 +40,8 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
     private static final Map<UUID, PlacementUndo> LAST = new HashMap<>();
     private static final ThreadLocal<PlacementUndo> ACTIVE = new ThreadLocal<>();
     private final RegistryKey<World> dimension;
-    private final boolean skipAir;
-    private final Map<Block, Block> changes;
+    private final PlacementRequest request;
+    @Nullable private final PlacementImpact report;
     private final int limit = BuildCaptureConfig.CAPTURE_UNDO_MAX_BLOCKS.get();
     private final List<BlockSnapshot> before = new ArrayList<>();
     private final List<BlockSnapshot> after = new ArrayList<>();
@@ -50,24 +49,36 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
     private final String spawnTag = "bc_" + UUID.randomUUID();
     private boolean overflow;
 
-    private PlacementUndo(ServerWorld world, boolean skipAir, Map<Block, Block> changes) {
+    private PlacementUndo(ServerWorld world, PlacementRequest request, @Nullable PlacementImpact report) {
         super(Collections.emptyList());
         this.dimension = world.dimension();
-        this.skipAir = skipAir;
-        this.changes = changes;
+        this.request = request;
+        this.report = report;
     }
 
+    // Template processes the entire palette before it writes blocks or spawns entities.
+    // Abort during that pass if a previously undoable placement grew past the limit.
+    private static final class UndoLimitReached extends RuntimeException { }
+
     static StructureActions.PlaceStatus place(ServerPlayerEntity player, Template template,
-                                              BlockPos pos, PlacementSettings settings, boolean skipAir,
-                                              Map<Block, Block> changes) {
+                                              BlockPos pos, PlacementSettings settings,
+                                              PlacementRequest request, @Nullable PlacementImpact report) {
         ServerWorld world = player.getLevel();
-        PlacementUndo edit = new PlacementUndo(world, skipAir, changes);
+        PlacementUndo edit = new PlacementUndo(world, request, report);
         settings.addProcessor(edit);
+        if (report != null) {
+            // The survey drops every entry, ignores entities and never installs ACTIVE.
+            // A template containing only entities has zero block changes as well.
+            template.placeInWorld(world, pos, pos, settings, world.random, 2);
+            return StructureActions.PlaceStatus.SURVEYED;
+        }
         ACTIVE.set(edit);
         try {
             if (!template.placeInWorld(world, pos, pos, settings, world.random, 2)) {
                 return StructureActions.PlaceStatus.UNREADABLE;
             }
+        } catch (UndoLimitReached limit) {
+            return StructureActions.PlaceStatus.UNDO_LIMIT;
         } finally {
             ACTIVE.remove();
         }
@@ -75,6 +86,7 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
             LAST.remove(player.getUUID());
             return StructureActions.PlaceStatus.PLACED_NO_UNDO;
         }
+        if (edit.before.isEmpty() && edit.spawned.isEmpty()) return StructureActions.PlaceStatus.UNCHANGED;
         for (BlockSnapshot block : edit.before) {
             edit.after.add(BlockSnapshot.create(edit.dimension, world, block.getPos()));
         }
@@ -87,17 +99,39 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
     public Template.BlockInfo process(IWorldReader reader, BlockPos origin, BlockPos pivot,
                                       Template.BlockInfo raw, Template.BlockInfo block,
                                       PlacementSettings settings, @Nullable Template template) {
-        if (block.state.getBlock() == Blocks.STRUCTURE_VOID || (skipAir && block.state.isAir())) {
+        if (block.state.getBlock() == Blocks.STRUCTURE_VOID
+                || (request.mode != PlacementMode.INCLUDE_AIR && block.state.isAir())) {
             return null;
         }
-        if (!changes.isEmpty() && block.nbt == null) {
-            BlockState replacement = MaterialPalette.apply(block.state, changes);
+        ServerWorld world = (ServerWorld) reader;
+        if (report != null && !world.hasChunkAt(block.pos)) {
+            report.unknown++;
+            return null;
+        }
+        BlockState current = world.getBlockState(block.pos);
+        if (current.hasTileEntity() && !request.replaceContainers) {
+            if (report != null) report.protect(block.pos);
+            return null;
+        }
+        if (request.mode == PlacementMode.AIR_ONLY && !current.isAir()) {
+            if (report != null) report.skipped++;
+            return null;
+        }
+        if (!request.changes.isEmpty() && block.nbt == null) {
+            BlockState replacement = MaterialPalette.apply(block.state, request.changes);
             if (replacement != block.state) block = new Template.BlockInfo(block.pos, replacement, null);
         }
-        ServerWorld world = (ServerWorld) reader;
-        if (!overflow && (block.nbt != null || world.getBlockState(block.pos) !=
-                block.state.mirror(settings.getMirror()).rotate(settings.getRotation()))) {
+        if (block.nbt == null && current == block.state.mirror(settings.getMirror()).rotate(settings.getRotation())) {
+            return null;
+        }
+        if (report != null) {
+            if (current.isAir()) report.added++;
+            else report.replace(block.pos);
+            return null;
+        }
+        if (!overflow) {
             if (before.size() >= limit) {
+                if (!request.allowOverflow) throw new UndoLimitReached();
                 overflow = true;
                 before.clear();
             } else {

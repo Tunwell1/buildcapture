@@ -3,9 +3,13 @@ package com.tunwell.buildcapture.network;
 import com.tunwell.buildcapture.capture.CaptureBackups;
 import com.tunwell.buildcapture.capture.CaptureExporter;
 import com.tunwell.buildcapture.capture.MaterialPalette;
+import com.tunwell.buildcapture.capture.PlacementImpact;
+import com.tunwell.buildcapture.capture.PlacementMode;
+import com.tunwell.buildcapture.capture.PlacementRequest;
 import com.tunwell.buildcapture.capture.PlacementTransform;
 import com.tunwell.buildcapture.capture.StructureActions;
 import com.tunwell.buildcapture.command.CaptureCommand;
+import com.tunwell.buildcapture.config.BuildCaptureConfig;
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.ServerPlayerEntity;
 import net.minecraft.network.PacketBuffer;
@@ -19,7 +23,6 @@ import net.minecraftforge.fml.network.NetworkEvent;
 import net.minecraftforge.fml.network.PacketDistributor;
 
 import javax.annotation.Nullable;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -31,7 +34,7 @@ public final class StructureActionPacket {
         PLACE,
         DELETE,
         UNDO,
-        PLACE_NO_AIR,
+        SURVEY,
         UNPLACE,
         HISTORY,
         RESTORE
@@ -40,33 +43,33 @@ public final class StructureActionPacket {
     private final Action action;
     @Nullable
     private final String id;
-    private final PlacementTransform transform;
-    private final BlockPos pos;
+    @Nullable private final PlacementRequest placement;
+    private final int serial;
     private final String token;
-    private final Map<Block, Block> changes;
 
     private StructureActionPacket(Action action, @Nullable String id) {
-        this(action, id, PlacementTransform.IDENTITY, BlockPos.ZERO, "", Collections.emptyMap());
+        this(action, id, null, 0, "");
     }
 
-    private StructureActionPacket(Action action, @Nullable String id, PlacementTransform transform,
-                                  BlockPos pos, String token, Map<Block, Block> changes) {
+    private StructureActionPacket(Action action, @Nullable String id, @Nullable PlacementRequest placement,
+                                  int serial, String token) {
         this.action = action;
         this.id = id;
-        this.transform = transform;
-        this.pos = pos;
+        this.placement = placement;
+        this.serial = serial;
         this.token = token;
-        this.changes = changes;
     }
 
     public static StructureActionPacket list() {
         return new StructureActionPacket(Action.LIST, null);
     }
 
-    public static StructureActionPacket place(String id, PlacementTransform transform, BlockPos pos,
-                                              boolean skipAir, Map<Block, Block> changes) {
-        return new StructureActionPacket(skipAir ? Action.PLACE_NO_AIR : Action.PLACE, id, transform,
-                pos, "", changes);
+    public static StructureActionPacket place(String id, PlacementRequest request, int serial) {
+        return new StructureActionPacket(Action.PLACE, id, request, serial, "");
+    }
+
+    public static StructureActionPacket survey(String id, PlacementRequest request, int serial) {
+        return new StructureActionPacket(Action.SURVEY, id, request, serial, "");
     }
 
     public static StructureActionPacket unplace() {
@@ -78,8 +81,7 @@ public final class StructureActionPacket {
     }
 
     public static StructureActionPacket restore(String id, String token) {
-        return new StructureActionPacket(Action.RESTORE, id, PlacementTransform.IDENTITY, BlockPos.ZERO,
-                token, Collections.emptyMap());
+        return new StructureActionPacket(Action.RESTORE, id, null, 0, token);
     }
 
     public static StructureActionPacket delete(String id) {
@@ -95,12 +97,16 @@ public final class StructureActionPacket {
         buffer.writeUtf(message.id == null ? "" : message.id, 256);
         if (message.action == Action.RESTORE) {
             buffer.writeUtf(message.token, 20);
-        } else if (message.action == Action.PLACE || message.action == Action.PLACE_NO_AIR) {
-            buffer.writeByte(message.transform.steps);
-            buffer.writeByte(message.transform.mirror.ordinal());
-            buffer.writeBlockPos(message.pos);
-            buffer.writeVarInt(message.changes.size());
-            message.changes.forEach((from, to) -> {
+        } else if (message.placement != null) {
+            PlacementRequest request = message.placement;
+            buffer.writeVarInt(message.serial);
+            buffer.writeByte(request.transform.steps);
+            buffer.writeByte(request.transform.mirror.ordinal());
+            buffer.writeBlockPos(request.origin);
+            buffer.writeByte(request.mode.ordinal());
+            buffer.writeBoolean(request.allowOverflow);
+            buffer.writeVarInt(request.changes.size());
+            request.changes.forEach((from, to) -> {
                 buffer.writeResourceLocation(Registry.BLOCK.getKey(from));
                 buffer.writeResourceLocation(Registry.BLOCK.getKey(to));
             });
@@ -114,7 +120,8 @@ public final class StructureActionPacket {
             throw new IllegalArgumentException("Unknown structure action: " + ordinal);
         }
         Action action = Action.values()[ordinal];
-        if (action == Action.PLACE || action == Action.PLACE_NO_AIR) {
+        if (action == Action.PLACE || action == Action.SURVEY) {
+            int serial = buffer.readVarInt();
             int steps = buffer.readUnsignedByte();
             int mirror = buffer.readUnsignedByte();
             if (steps > 3 || mirror >= Mirror.values().length) {
@@ -122,6 +129,9 @@ public final class StructureActionPacket {
             }
             PlacementTransform transform = new PlacementTransform(steps, Mirror.values()[mirror]);
             BlockPos pos = buffer.readBlockPos();
+            int mode = buffer.readUnsignedByte();
+            if (mode >= PlacementMode.values().length) throw new IllegalArgumentException("Invalid placement mode");
+            boolean allowOverflow = buffer.readBoolean();
             int count = buffer.readVarInt();
             if (count < 0 || count > MaterialPalette.MAX_CHANGES) throw new IllegalArgumentException("Palette size");
             Map<Block, Block> changes = new HashMap<>();
@@ -130,7 +140,9 @@ public final class StructureActionPacket {
                 Block to = Registry.BLOCK.get(buffer.readResourceLocation());
                 changes.put(from, to);
             }
-            return place(id, transform, pos, action == Action.PLACE_NO_AIR, changes);
+            PlacementRequest request = new PlacementRequest(transform, pos, PlacementMode.values()[mode],
+                    changes, false, allowOverflow);
+            return new StructureActionPacket(action, id, request, serial, "");
         }
         if (action == Action.RESTORE) return restore(id, buffer.readUtf(20));
         return new StructureActionPacket(action, id.isEmpty() ? null : id);
@@ -147,6 +159,7 @@ public final class StructureActionPacket {
             if (!player.hasPermissions(2)) {
                 player.sendMessage(new TranslationTextComponent(
                         "buildcapture.capture.need_op"), Util.NIL_UUID);
+                if (placement != null) reply(player, null, false);
                 return;
             }
             ResourceLocation parsed = id == null ? null : ResourceLocation.tryParse(id);
@@ -155,8 +168,12 @@ public final class StructureActionPacket {
                     StructureActions.sendList(player);
                     break;
                 case PLACE:
-                case PLACE_NO_AIR:
-                    CaptureCommand.placeAt(player, parsed, transform, pos, action == Action.PLACE_NO_AIR, changes);
+                    reply(player, null, CaptureCommand.placeAt(player, parsed, placement) == 1);
+                    break;
+                case SURVEY:
+                    PlacementImpact report = new PlacementImpact(BuildCaptureConfig.CAPTURE_UNDO_MAX_BLOCKS.get());
+                    boolean ok = StructureActions.place(player, parsed, placement, report) == StructureActions.PlaceStatus.SURVEYED;
+                    reply(player, ok ? report : null, false);
                     break;
                 case UNPLACE:
                     CaptureCommand.unplace(player);
@@ -184,5 +201,10 @@ public final class StructureActionPacket {
             }
         });
         context.setPacketHandled(true);
+    }
+
+    private void reply(ServerPlayerEntity player, @Nullable PlacementImpact report, boolean placed) {
+        ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                new PlacementReportPacket(serial, report, placed));
     }
 }

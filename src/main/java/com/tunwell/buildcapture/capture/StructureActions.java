@@ -267,6 +267,9 @@ public final class StructureActions {
     public enum PlaceStatus {
         PLACED,
         PLACED_NO_UNDO,
+        SURVEYED,
+        UNDO_LIMIT,
+        UNCHANGED,
         INVALID,
         NOT_FOUND,
         /** The file is there but the template loader rejected it. */
@@ -299,13 +302,16 @@ public final class StructureActions {
 
     public static PlaceStatus place(ServerPlayerEntity player, @Nullable ResourceLocation id,
                                     int rotationSteps, BlockPos origin, boolean skipAir, Map<Block, Block> changes) {
-        return place(player, id, new PlacementTransform(rotationSteps, Mirror.NONE), origin, skipAir, changes);
+        return place(player, id, new PlacementRequest(new PlacementTransform(rotationSteps, Mirror.NONE), origin,
+                skipAir ? PlacementMode.SKIP_AIR : PlacementMode.INCLUDE_AIR, changes, false, false), null);
     }
 
+    /** With a report, run the same processors read-only, without spawning entities. */
     public static PlaceStatus place(ServerPlayerEntity player, @Nullable ResourceLocation id,
-                                    PlacementTransform transform, BlockPos origin, boolean skipAir,
-                                    Map<Block, Block> changes) {
-        if (!MaterialPalette.valid(changes)) return PlaceStatus.INVALID_PALETTE;
+                                    PlacementRequest request, @Nullable PlacementImpact report) {
+        if (!MaterialPalette.valid(request.changes)) return PlaceStatus.INVALID_PALETTE;
+        BlockPos origin = request.origin;
+        PlacementTransform transform = request.transform;
         if (id == null || !CaptureExporter.isSafeId(id)) {
             return PlaceStatus.INVALID;
         }
@@ -331,9 +337,9 @@ public final class StructureActions {
         PlacementSettings settings = new PlacementSettings()
                 .setMirror(transform.mirror)
                 .setRotation(transform.rotation())
-                .setIgnoreEntities(false)
+                .setIgnoreEntities(report != null || request.mode == PlacementMode.AIR_ONLY)
                 .setKnownShape(true);
-        return PlacementUndo.place(player, template, placementOrigin, settings, skipAir, changes);
+        return PlacementUndo.place(player, template, placementOrigin, settings, request, report);
     }
 
     public static void delete(ServerPlayerEntity player, @Nullable ResourceLocation id) {

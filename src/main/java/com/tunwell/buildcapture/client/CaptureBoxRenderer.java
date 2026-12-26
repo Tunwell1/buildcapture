@@ -1,6 +1,7 @@
 package com.tunwell.buildcapture.client;
 
 import com.tunwell.buildcapture.BuildCapture;
+import com.tunwell.buildcapture.capture.PlacementImpact;
 import com.tunwell.buildcapture.core.LayerProgress.State;
 import com.mojang.blaze3d.matrix.MatrixStack;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -201,6 +202,13 @@ public final class CaptureBoxRenderer {
         buffer.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
         drawBox(matrixStack, buffer, min, max, red, green, blue);
         tessellator.end();
+        PlacementImpact report = PreviewSurvey.impact();
+        if (!plan && !outside && report != null && !Minecraft.getInstance().options.hideGui) {
+            buffer.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
+            for (BlockPos pos : report.replacements) drawBox(matrixStack, buffer, pos, pos, 1.0F, 0.20F, 0.18F);
+            for (BlockPos pos : report.protectedBlocks) drawBox(matrixStack, buffer, pos, pos, 0.76F, 0.46F, 1.0F);
+            tessellator.end();
+        }
         if (PlacementPreview.anchor() != null && !Minecraft.getInstance().options.hideGui) {
             BlockPos contact = PlacementPreview.contact();
             buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
