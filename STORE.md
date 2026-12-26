@@ -20,7 +20,7 @@ released jar.
 
 Short summary (Modrinth / CurseForge "Summary", under 256 characters):
 
-> Save builds as vanilla .nbt structures, then paste them or rebuild them by hand with a live blueprint. Track missing blocks, spot mistakes and compare materials with your inventory. Includes a shared library, version history and undo.
+> Save Minecraft builds as vanilla .nbt structures, preview and place them across worlds, or rebuild them by hand with live blueprints. Includes interactive selection, a shared library, version history and undo.
 
 ---
 
@@ -241,12 +241,17 @@ mod.
 
 ## Screenshots
 
-1. `screenshots/01-selection.png` — the translucent box around the winged statue.
-2. `screenshots/02-face-edit.png` — face-edit key held: highlighted face and corner panel.
-3. `screenshots/03-browser.png` — the structure browser with five entries, one selected.
-4. `screenshots/04-preview.png` — placement preview: green footprint box and ghost.
-5. `screenshots/05-placed-result.png` — optional: the placed copy next to the original.
-6. `screenshots/06-live-blueprint.png` — live blueprint with missing blocks and two placement mistakes.
-7. `screenshots/07-blueprint-materials.png` — inventory checklist with a colour-coded layer map.
-8. `screenshots/08-pin-blueprint.png` — positioning the full cabin before pinning the guide.
-9. `screenshots/09-blueprint-complete.png` — the completed cabin, 185/185 blocks.
+The gallery follows one build from selection to completion: a watermill and bridge in a river valley. All 12 images are 1920×1080 JPEGs in `gallery/Riverbend/Media/`, with a contact sheet at `gallery/Riverbend/Preview.jpg` and captions in `gallery/Riverbend/Captions.txt`.
+
+1. `01-select-a-build.jpg` — a watermill selected with a translucent blue capture box.
+2. `02-resize-the-box.jpg` — Left Alt held, resizing the box; the corner panel shows dimensions, coordinates and the last edit.
+3. `03-save-a-structure.jpg` — naming the selection `watermill` in the save dialog.
+4. `04-structure-library.jpg` — the in-game browser listing saved structures, with the watermill selected and Skip air enabled.
+5. `05-version-history.jpg` — History listing five World backups for the watermill.
+6. `06-preview-a-bridge.jpg` — translucent bridge preview with a green outline, lined up across the river.
+7. `07-place-the-bridge.jpg` — the same view after confirming placement.
+8. `08-pin-a-blueprint.jpg` — the full watermill blueprint positioned before pinning.
+9. `09-live-blueprint.jpg` — live blueprint at 36% with missing blocks in cyan, a wrong block in red and a sideways log in amber.
+10. `10-materials-and-map.jpg` — block checklist comparing carried and needed blocks, beside a north-up map of the current layer.
+11. `11-automatic-layers.jpg` — the guide at 71%, showing the next roof layer automatically.
+12. `12-blueprint-complete.jpg` — the completed watermill at sunset: 767/767 blocks matched and the guide cleared.

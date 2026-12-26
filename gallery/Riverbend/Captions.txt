@@ -1,0 +1,48 @@
+﻿01-select-a-build.jpg
+Select a build
+Mark two opposite corners to capture the watermill as a vanilla .nbt structure. The blue outline shows exactly what will be saved.
+
+02-resize-the-box.jpg
+Adjust the selection
+Hold Left Alt and scroll over a face to resize the box. The corner panel shows the dimensions and coordinates as you work.
+
+03-save-a-structure.jpg
+Save a structure
+Press Enter to name the selection. The mill is saved in the world datapack and, by default, in the shared library.
+
+04-structure-library.jpg
+Explore the shared library
+Press C to browse saved structures, check their size, import .nbt files or open a preview. Switch to Skip air to keep existing terrain in the gaps.
+
+05-version-history.jpg
+Restore an earlier build
+Open History, choose a backup from the world or the library and select Restore. The current version is backed up first.
+
+06-preview-a-bridge.jpg
+Preview the bridge
+Line up the bridge with both banks before placing it. Move or rotate the translucent preview until it fits the path.
+
+07-place-the-bridge.jpg
+Place the bridge
+The same view after confirming the placement. Undo placement can restore the original blocks if the site has not changed.
+
+08-pin-a-blueprint.jpg
+Pin a blueprint
+Choose Blueprint and right-click to pin the mill at this spot. The guide places no blocks and uses no items.
+
+09-live-blueprint.jpg
+Build one layer at a time
+Cyan outlines show missing blocks. Red marks the wrong material, amber marks a block facing the wrong way, and white highlights the next step.
+
+10-materials-and-map.jpg
+Check your materials
+Press B to compare your inventory with the remaining blocks across loaded layers. The map on the right shows the current layer from above.
+
+11-automatic-layers.jpg
+Follow the next layer
+Once a layer is complete the guide moves up automatically. Use Page Up or Page Down to inspect another layer, then Home to resume.
+
+12-blueprint-complete.jpg
+Finish the watermill
+All 767 blocks match the blueprint. The guide clears the outlines and the progress panel shows 100%.
+

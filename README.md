@@ -8,14 +8,17 @@
 [![CurseForge](https://img.shields.io/badge/CurseForge-build--capture-F16436?style=flat-square)](https://www.curseforge.com/minecraft/mc-mods/build-capture)
 [![GitHub release](https://img.shields.io/github/v/release/Tunwell1/buildcapture?style=flat-square&logo=github&label=download)](https://github.com/Tunwell1/buildcapture/releases/latest)
 
-A Minecraft **Forge 1.16.5** mod that saves any part of your world as a normal datapack structure template. Select two corners, save the box under a name, and the result can be placed in-world, loaded by a structure block, or shipped as a datapack. The output is plain vanilla NBT, so the mod is not needed to *use* a capture.
+A Minecraft **Forge 1.16.5** mod that saves any part of your world as a normal datapack structure template. Select two corners, save the box under a name, and the result can be placed in-world, loaded by a structure block, or shipped as a datapack. The output is plain vanilla NBT, so the mod is not needed to *use* a capture. You can also rebuild a capture by hand with a live blueprint that shows missing blocks and mistakes.
 
 No schematic format, no external editor, no WorldEdit.
 
+The gallery follows one build from selection to completion: a watermill and bridge in a river valley.
+
 <p align="center">
-  <img src="screenshots/01-selection.png" width="49%" alt="Selection box around a build">
-  <img src="screenshots/04-preview.png" width="49%" alt="Placement preview with the translucent ghost">
+  <img src="gallery/Riverbend/Media/01-select-a-build.jpg" width="49%" alt="A watermill selected with a translucent blue capture box">
+  <img src="gallery/Riverbend/Media/12-blueprint-complete.jpg" width="49%" alt="The completed watermill at sunset with the blueprint at 100%">
 </p>
+<p align="center"><em>Selecting the watermill, and the finished build rebuilt by hand from the blueprint.</em></p>
 
 ## Requirements
 
@@ -101,6 +104,12 @@ A face you look at straight on is pushed or pulled by looking up or down while d
 
 The box can also be edited while standing inside it.
 
+<p align="center">
+  <img src="gallery/Riverbend/Media/02-resize-the-box.jpg" width="49%" alt="Holding Left Alt and scrolling over the east face to resize the capture box">
+  <img src="gallery/Riverbend/Media/03-save-a-structure.jpg" width="49%" alt="The Save selection dialog naming the watermill">
+</p>
+<p align="center"><em>Resizing the watermill selection, then naming it in the save dialog.</em></p>
+
 ## Live blueprints
 
 Press `C`, select a capture and click **Blueprint**. Move and rotate the ghost like a placement preview. **Right-click or Enter pins the guide** at the chosen position. You can then build normally, including in survival. Pinning is client-side and never pastes blocks or consumes items. Normal **Place** still pastes the whole structure.
@@ -111,17 +120,17 @@ Press `C`, select a capture and click **Blueprint**. Move and rotate the ghost l
 - The guide compares non-air block types and placement properties, ignoring container contents, entities and dynamic states such as redstone power. Unknown chunks do not count as complete. A blueprint requires a full block preview and the same operator access as the browser.
 
 <p align="center">
-  <img src="screenshots/08-pin-blueprint.png" width="49%" alt="Position the ghost before pinning the blueprint">
-  <img src="screenshots/09-blueprint-complete.png" width="49%" alt="The completed cabin with all 185 blocks matched">
-  <img src="screenshots/06-live-blueprint.png" width="49%" alt="Pinned blueprint showing a wrong block and a sideways log">
-  <img src="screenshots/07-blueprint-materials.png" width="49%" alt="Inventory checklist and color-coded map of the current layer">
+  <img src="gallery/Riverbend/Media/08-pin-a-blueprint.jpg" width="49%" alt="Pinning the watermill blueprint before building">
+  <img src="gallery/Riverbend/Media/09-live-blueprint.jpg" width="49%" alt="Live blueprint at 36 percent showing missing blocks in cyan, a wrong block in red and a sideways log in amber">
+  <img src="gallery/Riverbend/Media/10-materials-and-map.jpg" width="49%" alt="Block checklist comparing inventory with remaining blocks beside a map of the current layer">
+  <img src="gallery/Riverbend/Media/11-automatic-layers.jpg" width="49%" alt="The blueprint at 71 percent, guiding the next roof layer">
 </p>
+<p align="center"><em>Pin the watermill, build a layer, check materials and follow the guide up to the roof. The finished 767-block build is shown at the top of this page.</em></p>
 
 ## In-game browser
 
 Press `C` (rebindable) or run `/capture gui`. The screen lists every capture from the world and the shared library with its dimensions and file size, and has a search box.
 
-- **Place** starts a placement preview instead of dropping the build at once. The structure is drawn as translucent block models inside a green footprint box; red means it does not fit inside the build height. Only the nearest surface is drawn, so the world behind stays visible. Structures over 150,000 blocks fall back to the box alone. Right-click (or Enter) places it, middle-click or Escape cancels — nothing is written until you confirm.
 - **Import .nbt** opens the system file dialog; you can also drop `.nbt` files onto the game window. The file is uploaded to the server in chunks, validated there, and written to both the world datapack and the shared library under a free id (`castle.nbt` → `buildcapture:castle`, or `buildcapture:castle_2` if taken). Only operators can import.
 - **Delete** removes the entry from both places, keeping a backup, and asks for a second click first.
 - **Include air / Skip air** controls whether air in a template clears the destination. For example, `/capture place castle/tower 90 noair` turns the tower and keeps the ground in its empty corners.
@@ -132,9 +141,21 @@ Press `C` (rebindable) or run `/capture gui`. The screen lists every capture fro
 Uploading is capped by `capture.importMaxMb`, and everything the browser does is re-checked on the server: the client never writes files directly.
 
 <p align="center">
-  <img src="screenshots/02-face-edit.png" width="49%" alt="Face editing panel">
-  <img src="screenshots/03-browser.png" width="49%" alt="Structure browser">
+  <img src="gallery/Riverbend/Media/04-structure-library.jpg" width="72%" alt="The Build Capture browser listing saved structures, with the watermill selected">
 </p>
+<p align="center"><em>The shared library in-game: saved structures, their sizes and the actions available for the selected build.</em></p>
+
+## Preview and placement
+
+**Place** starts a placement preview instead of dropping the build at once. The structure is drawn as translucent block models inside a footprint box at the target spot: green when it fits, red when it would leave the build height. Only the nearest surface is drawn, so the world behind stays visible. Structures over 150,000 blocks fall back to the box alone.
+
+Scroll to move it five blocks, press `R` to rotate it, use the arrow keys to move one block, and `Page Up` / `Page Down` to adjust height. Hold `Left Alt` while scrolling to rotate, or `V` while scrolling to change height. Right-click (or Enter) places it; middle-click or Escape cancels — nothing is written until you confirm.
+
+<p align="center">
+  <img src="gallery/Riverbend/Media/06-preview-a-bridge.jpg" width="49%" alt="A translucent bridge preview with a green outline lined up across the river">
+  <img src="gallery/Riverbend/Media/07-place-the-bridge.jpg" width="49%" alt="The bridge placed in the same view, joining both banks">
+</p>
+<p align="center"><em>Previewing a saved bridge on both banks, then confirming the placement in the same spot.</em></p>
 
 ## Shared library, backups and undo
 
@@ -149,6 +170,11 @@ Before a capture overwrites an existing structure, the old file is copied to `<w
 `/capture undo` checks both files and their backups before making changes. It stops if a copy has changed, a required backup is gone or the undo record predates 1.1.9. Use **History** to deliberately select an older version.
 
 `/capture unplace` is separate: it remembers one placement per connected player until logout or server shutdown. Return to the same dimension to undo it. If a replaced block or its inventory has since changed, the undo stops before touching the terrain. Skipped air is not part of this check. Loaded entities spawned by the placement are removed. Physics outside the template, such as flowing water, is not rolled back.
+
+<p align="center">
+  <img src="gallery/Riverbend/Media/05-version-history.jpg" width="72%" alt="The History screen listing World backups for the watermill">
+</p>
+<p align="center"><em>Version history: choose a World or Library backup and restore it without losing the current copy.</em></p>
 
 ## Configuration
 
@@ -168,10 +194,6 @@ There is no per-side cap on the selection: the box is limited only by the build 
 ## Multiplayer and permissions
 
 The selection lives on the server, per player, and survives a relog; changing dimension clears it, because the corners belong to one world. The commands work with only the server mod installed; the client mod adds the box, the face highlight, mouse editing, the structure browser and the placement preview. The ghost block list is sent by the server when the preview starts, so it works on multiplayer servers too. The client and the server must run the same mod version — they compare the network protocol on join — but a client without the mod (vanilla or Forge) can still join and play; it just does not see the box or the ghost.
-
-<p align="center">
-  <img src="screenshots/05-placed-result.png" width="72%" alt="A placed copy next to the original">
-</p>
 
 ## Building from source
 

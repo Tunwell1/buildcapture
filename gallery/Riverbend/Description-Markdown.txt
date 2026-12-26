@@ -1,0 +1,156 @@
+## Save and reuse Minecraft builds across worlds
+
+**Build Capture** is a Minecraft Forge mod that lets you select a build, save it as a vanilla `.nbt` structure and keep it in a library shared across your worlds. Everything happens in-game, from adjusting the selection to previewing a copy. No WorldEdit or external editor required.
+
+Save a watermill once, preview a bridge on both banks before placing it, or rebuild the mill by hand with a live blueprint. The screenshots below follow that whole process, from selecting the first box to finishing the 767-block build.
+
+![A watermill selected with a translucent blue capture box](https://raw.githubusercontent.com/Tunwell1/buildcapture/master/gallery/Riverbend/Media/01-select-a-build.jpg)
+
+*Selecting the watermill: the translucent box and blue outline show exactly which blocks will be saved.*
+
+## Getting started
+
+Install **Forge 36.2.42+ for Minecraft 1.16.5** and put the mod JAR in your `mods` folder. Enable cheats in singleplayer or use an account with operator permission level 2 on a server.
+
+1. Aim at one corner of your build and press `[` or run `/capture pos1`.
+2. Aim at the opposite corner and press `]` or run `/capture pos2`.
+3. Press **Enter** to name the build, or run `/capture save castle/tower`.
+4. Press **C** to find it in the browser. Choose **Blueprint** to build by hand or **Place** to paste a copy.
+
+## Adjust the selection
+
+Hold **Left Alt** to see the dimensions and corner coordinates. Drag the box to move it along the ground, scroll over a face to resize it, or hold **Shift** and drag a face. The arrow keys move the box one block at a time. Use **Page Up / Page Down** or **V + wheel** to change height.
+
+Prefer commands? Run `/capture expand up 3` to include three more blocks above the selection without picking the corners again. You can rebind the keys under **Controls → Build Capture**.
+
+![Resizing the east face of the capture box with Left Alt held and the corner panel visible](https://raw.githubusercontent.com/Tunwell1/buildcapture/master/gallery/Riverbend/Media/02-resize-the-box.jpg)
+
+*Resizing the east face: the corner panel shows the dimensions, coordinates and the last edit.*
+
+## Save and browse the shared library
+
+Press **Enter** to name the selection, or run `/capture save watermill`. The build is written to the world datapack and, by default, to a shared library that is available in every world.
+
+![The Save selection dialog naming the watermill](https://raw.githubusercontent.com/Tunwell1/buildcapture/master/gallery/Riverbend/Media/03-save-a-structure.jpg)
+
+*Naming the watermill in the save dialog. A timestamp is pre-filled, so Enter saves it immediately.*
+
+Press **C** or run `/capture gui` to search saved builds by name, check their dimensions and file sizes, and see which copies are in the current world or the shared library.
+
+- **World datapack:** captures go into `world/datapacks/buildcapture_captures/`. Run `/capture reload` to make them available to vanilla structure blocks.
+- **Shared library:** a second copy goes into `buildcapture_structures/` by default. Open another world on the same installation to reuse the build. The library itself is a datapack you can copy to another installation.
+- **Import .nbt:** choose a file in the browser or drag it onto the game window. The server validates the structure and picks an unused name so an import cannot overwrite an existing build.
+- **Include air / Skip air:** choose whether air in the template clears the destination. **Skip air** keeps existing terrain in the gaps, as shown selected here.
+
+![The Build Capture browser listing saved structures, with the watermill selected and Skip air enabled](https://raw.githubusercontent.com/Tunwell1/buildcapture/master/gallery/Riverbend/Media/04-structure-library.jpg)
+
+*The shared library in-game: saved structures, their sizes and the actions available for the selected build.*
+
+## Preview and place a copy
+
+Choose **Place** to see a translucent copy in the world. The outline turns red if the build would extend beyond the height limit. Nothing changes until you confirm.
+
+- **Move:** scroll for five-block steps, use the arrows for single blocks, or use **Page Up / Page Down** to adjust height.
+- **Rotate:** press **R** or hold **Left Alt** and scroll to turn the preview a quarter turn.
+- **Skip air:** keep terrain where the template contains air. For example, `/capture place castle/tower 90 noair` rotates the tower and preserves the ground in its empty corners.
+- **Confirm:** right-click or press **Enter**. To cancel, middle-click or press **Esc**.
+
+![A translucent bridge preview with a green outline lined up across the river](https://raw.githubusercontent.com/Tunwell1/buildcapture/master/gallery/Riverbend/Media/06-preview-a-bridge.jpg)
+
+*A saved bridge previewed across the river: the green outline shows where it will sit on both banks.*
+
+![The bridge placed in the same view, joining both banks](https://raw.githubusercontent.com/Tunwell1/buildcapture/master/gallery/Riverbend/Media/07-place-the-bridge.jpg)
+
+*The same view after confirming the placement. **Undo placement** can restore the replaced blocks and inventories if the site has not changed since.*
+
+## Build by hand with a live blueprint
+
+Choose **Blueprint** in the browser. Position the preview just like a normal placement, then right-click or press **Enter** to pin the guide. Pinning places no blocks and uses no items. You gather the materials and build one layer at a time.
+
+![The full watermill blueprint positioned in the world before pinning](https://raw.githubusercontent.com/Tunwell1/buildcapture/master/gallery/Riverbend/Media/08-pin-a-blueprint.jpg)
+
+*Positioning the watermill blueprint before pinning it to the chosen spot.*
+
+**Cyan** marks missing blocks. **Red** means the wrong material. **Amber** flags a placement mistake, such as a log lying on its side. The white outline points to your next block. Correct blocks disappear from the guide.
+
+![Live blueprint at 36 percent with missing blocks in cyan, a wrong block in red and a sideways log in amber](https://raw.githubusercontent.com/Tunwell1/buildcapture/master/gallery/Riverbend/Media/09-live-blueprint.jpg)
+
+*At 36%: cyan outlines show missing blocks, red marks a wrong block and amber marks a sideways log.*
+
+Press **B** to see a map of the current layer and compare your inventory with the blocks still needed across all loaded layers. Counts represent block positions, not crafting costs.
+
+![Block checklist comparing carried and needed blocks beside a north-up map of the current layer](https://raw.githubusercontent.com/Tunwell1/buildcapture/master/gallery/Riverbend/Media/10-materials-and-map.jpg)
+
+*The block checklist: carried and needed counts on the left, with a north-up map of the current layer on the right.*
+
+Finish a layer and the guide moves up automatically. Break a block below and it takes you back to the gap. Use **Page Up / Page Down** to pick a layer or **Home** to resume automatic mode.
+
+![The blueprint at 71 percent, showing the next roof layer automatically](https://raw.githubusercontent.com/Tunwell1/buildcapture/master/gallery/Riverbend/Media/11-automatic-layers.jpg)
+
+*At 71%: the guide has moved up to the roof layer and highlights the next block.*
+
+When every block matches, the guide clears its outlines and reports 100%. The watermill in this gallery is 767 blocks in total.
+
+![The completed watermill at sunset with the blueprint at 100% and 767 of 767 blocks matched](https://raw.githubusercontent.com/Tunwell1/buildcapture/master/gallery/Riverbend/Media/12-blueprint-complete.jpg)
+
+*The finished watermill at sunset: 767/767 blocks matched and the guide cleared.*
+
+## Undo and version history
+
+- **Undo placement** restores the blocks and inventories replaced by your last paste. Use it in the same dimension before logging out. It stops if those blocks or inventories have changed.
+- **Undo file** reverts a save, import, deletion or version restore. It checks both copies and their backups first to protect later edits.
+- **History** keeps up to 20 backups per structure for each source. Pick a timestamp in the World or Library tab and choose **Restore**. To recover a deleted build, run `/capture history castle/tower` and click a version to fill in the restore command.
+
+![The History screen listing World backups for the watermill](https://raw.githubusercontent.com/Tunwell1/buildcapture/master/gallery/Riverbend/Media/05-version-history.jpg)
+
+*Version history: choose a World or Library backup and restore it without losing the current copy.*
+
+## Multiplayer
+
+Install Build Capture on the server. Players can join without the mod and operators can use the text commands. Install the same version on your client for the selection overlay, mouse controls, browser, previews and blueprints. The server checks permissions and keeps a separate selection for each player.
+
+## Command reference
+
+Use `north`, `south`, `east`, `west`, `up` or `down` for a direction. The default step is one block.
+
+| Command | Action |
+| --- | --- |
+| `/capture pos1` and `/capture pos2` | Set the two corners by looking at blocks up to 16 blocks away. |
+| `/capture expand <direction> [blocks]` | Grow one side of the selection. |
+| `/capture shrink <direction> [blocks]` | Move one face inward. |
+| `/capture move <direction> [blocks]` | Move the entire selection. |
+| `/capture status` | Show the corners, dimensions and library folder. |
+| `/capture clear` | Clear the selection. |
+| `/capture save <name>` | Save the selection as a structure. |
+| `/capture gui` | Open the structure browser on a modded client. |
+| `/capture list` | List world and library captures. |
+| `/capture info <name>` | Show dimensions, file size and storage locations. |
+| `/capture place <name> [rotation] [noair]` | Paste directly. Optional rotation: 90, 180 or 270 degrees. |
+| `/capture unplace` | Undo your last placement in this session. |
+| `/capture undo` | Undo your last file operation. |
+| `/capture history <name>` | List backups, including those of deleted captures. |
+| `/capture restore <name> <version>` | Restore a backup from history. |
+| `/capture reload` | Rescan and enable the capture datapack. |
+
+## Configuration and limits
+
+Settings are in `config/buildcapture-common.toml`. The selection has no per-side limit, but must fit within the world’s build height. Structures containing a structure block cannot be captured.
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `capture.libraryDir` | `buildcapture_structures` | Shared library folder. Leave empty to disable it. |
+| `capture.clearAfterSave` | true | Clear the selection after a successful save. |
+| `capture.importMaxMb` | 16 | Maximum import size in MB (1–64). |
+| `capture.previewMaxBlocks` | 150,000 | Maximum size of a full block preview. |
+| `capture.previewTranslucent` | true | Show a translucent preview instead of solid blocks. |
+| `capture.undoMaxBlocks` | 150,000 | Changed blocks remembered per player for placement undo. |
+
+Structures above the preview limit or longer than 1,024 blocks on any axis show a bounding box instead. Blueprints require a full block preview. Placements above the undo limit still work but cannot be undone.
+
+## Made with AI
+
+This mod was built with the help of an AI assistant: the code, documentation and text were produced in an AI-assisted workflow, then reviewed and play-tested by the author.
+
+## License
+
+MIT. Minecraft is not affiliated with and does not endorse this mod.
