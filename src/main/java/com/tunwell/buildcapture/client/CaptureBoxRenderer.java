@@ -2,6 +2,7 @@ package com.tunwell.buildcapture.client;
 
 import com.tunwell.buildcapture.BuildCapture;
 import com.tunwell.buildcapture.capture.PlacementImpact;
+import com.tunwell.buildcapture.capture.PlacementLayout;
 import com.tunwell.buildcapture.core.LayerProgress.State;
 import com.mojang.blaze3d.matrix.MatrixStack;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -181,8 +182,7 @@ public final class CaptureBoxRenderer {
             return;
         }
         int[] size = PlacementPreview.size();
-        BlockPos min = origin;
-        BlockPos max = origin.offset(size[0] - 1, size[1] - 1, size[2] - 1);
+        PlacementLayout layout = PlacementPreview.layout();
 
         boolean outside = PlacementPreview.outsideWorld() || PlacementPreview.tooFar();
         boolean plan = PlacementPreview.blueprint();
@@ -192,7 +192,7 @@ public final class CaptureBoxRenderer {
 
         RenderSystem.enableDepthTest();
         buffer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
-        drawFaces(matrixStack, buffer, min, max, red, green, blue, 0.10F);
+        drawFaces(matrixStack, buffer, layout.min, layout.max, red, green, blue, 0.10F);
         tessellator.end();
 
         drawGhost(matrixStack);
@@ -200,7 +200,13 @@ public final class CaptureBoxRenderer {
         RenderSystem.disableDepthTest();
         RenderSystem.lineWidth(2.0F);
         buffer.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
-        drawBox(matrixStack, buffer, min, max, red, green, blue);
+        for (BlockPos pos : layout.origins) {
+            drawBox(matrixStack, buffer, pos, pos.offset(size[0] - 1, size[1] - 1, size[2] - 1), red, green, blue);
+        }
+        if (!outside && layout.origins.size() > 1) {
+            drawBox(matrixStack, buffer, origin, origin.offset(size[0] - 1, size[1] - 1, size[2] - 1),
+                    1.0F, 0.80F, 0.25F);
+        }
         tessellator.end();
         PlacementImpact report = PreviewSurvey.impact();
         if (!plan && !outside && report != null && !Minecraft.getInstance().options.hideGui) {
@@ -230,7 +236,7 @@ public final class CaptureBoxRenderer {
                 || PlacementPreview.outsideWorld()) {
             return;
         }
-        GhostRenderer.draw(matrixStack, ghost, origin);
+        GhostRenderer.draw(matrixStack, ghost, PlacementPreview.layout().origins);
     }
 
     private static void drawFaces(MatrixStack matrixStack, BufferBuilder buffer,

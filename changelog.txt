@@ -1,6 +1,19 @@
 Build Capture changelog
 =======================
 
+1.4.0-alpha.4
+-------------
+
+- Press U during placement to size a line or plane with the arrow and page
+  keys. Press U again to move the grid. Home resets to one copy.
+- Y moves a full footprint along the look direction. K locks a direction
+  and advances the preview only after each successful, confirmed paste.
+- /capture place accepts direction counts such as west=4 up=2. Grids are
+  limited to two axes, 64 copies and 262,144 cells including template air.
+- Preview and undo the grid as one edit. Check all tile origins, height and
+  the combined undo budget before the first write. Reuse one preview mesh.
+- Network protocol 12: update the server and clients using the mod together.
+
 1.4.0-alpha.3
 -------------
 

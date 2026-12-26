@@ -25,6 +25,7 @@ import net.minecraftforge.fml.event.server.FMLServerStoppedEvent;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -48,6 +49,11 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
     private final List<UUID> spawned = new ArrayList<>();
     private final String spawnTag = "bc_" + UUID.randomUUID();
     private boolean overflow;
+    // Multi-tile pastes reserve the entire undo before the first tile can write.
+    // Keep only a bit per entry. Vanilla picks its palette deterministically by origin.
+    @Nullable private BitSet selected;
+    private int entry;
+    private boolean replay;
 
     private PlacementUndo(ServerWorld world, PlacementRequest request, @Nullable PlacementImpact report) {
         super(Collections.emptyList());
@@ -61,7 +67,7 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
     private static final class UndoLimitReached extends RuntimeException { }
 
     static StructureActions.PlaceStatus place(ServerPlayerEntity player, Template template,
-                                              BlockPos pos, PlacementSettings settings,
+                                              PlacementLayout layout, PlacementSettings settings,
                                               PlacementRequest request, @Nullable PlacementImpact report) {
         ServerWorld world = player.getLevel();
         PlacementUndo edit = new PlacementUndo(world, request, report);
@@ -69,18 +75,25 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
         if (report != null) {
             // The survey drops every entry, ignores entities and never installs ACTIVE.
             // A template containing only entities has zero block changes as well.
-            template.placeInWorld(world, pos, pos, settings, world.random, 2);
+            edit.visit(world, template, layout, settings);
             return StructureActions.PlaceStatus.SURVEYED;
         }
-        ACTIVE.set(edit);
         try {
-            if (!template.placeInWorld(world, pos, pos, settings, world.random, 2)) {
+            if (layout.origins.size() > 1) {
+                edit.selected = new BitSet();
+                edit.visit(world, template, layout, settings.copy().setIgnoreEntities(true));
+                edit.replay = true;
+                edit.entry = 0;
+            }
+            ACTIVE.set(edit);
+            if (!edit.visit(world, template, layout, settings)) {
                 return StructureActions.PlaceStatus.UNREADABLE;
             }
         } catch (UndoLimitReached limit) {
             return StructureActions.PlaceStatus.UNDO_LIMIT;
         } finally {
             ACTIVE.remove();
+            edit.selected = null;
         }
         if (edit.overflow) {
             LAST.remove(player.getUUID());
@@ -94,11 +107,23 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
         return StructureActions.PlaceStatus.PLACED;
     }
 
+    private boolean visit(ServerWorld world, Template template, PlacementLayout layout, PlacementSettings settings) {
+        BlockPos size = template.getSize();
+        for (BlockPos corner : layout.origins) {
+            BlockPos pos = request.transform.origin(corner, size.getX(), size.getZ());
+            if (!template.placeInWorld(world, pos, pos, settings, world.random, 2)) return false;
+        }
+        return true;
+    }
+
     @Override
     @Nullable
     public Template.BlockInfo process(IWorldReader reader, BlockPos origin, BlockPos pivot,
                                       Template.BlockInfo raw, Template.BlockInfo block,
                                       PlacementSettings settings, @Nullable Template template) {
+        // Do not expand the edit if a neighboring tile changed a previously skipped cell.
+        int index = entry++;
+        if (replay && !selected.get(index)) return null;
         if (block.state.getBlock() == Blocks.STRUCTURE_VOID
                 || (request.mode != PlacementMode.INCLUDE_AIR && block.state.isAir())) {
             return null;
@@ -129,7 +154,7 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
             else report.replace(block.pos);
             return null;
         }
-        if (!overflow) {
+        if (!replay && !overflow) {
             if (before.size() >= limit) {
                 if (!request.allowOverflow) throw new UndoLimitReached();
                 overflow = true;
@@ -137,6 +162,10 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
             } else {
                 before.add(BlockSnapshot.create(dimension, world, block.pos));
             }
+        }
+        if (selected != null && !replay) {
+            selected.set(index);
+            return null;
         }
         // Vanilla clears the old inventory before replacing it only for entries
         // carrying NBT. Otherwise the contents drop and undo duplicates them.

@@ -1,12 +1,13 @@
 package com.tunwell.buildcapture.client;
 
 import com.tunwell.buildcapture.capture.MaterialPalette;
+import com.tunwell.buildcapture.capture.PlacementLayout;
 import com.tunwell.buildcapture.capture.PlacementMode;
 import com.tunwell.buildcapture.capture.PlacementRequest;
 import com.tunwell.buildcapture.capture.PlacementTransform;
-import com.tunwell.buildcapture.capture.StructureActions;
 import com.tunwell.buildcapture.capture.StructureCatalog;
 import com.tunwell.buildcapture.core.FaceAnchor;
+import com.tunwell.buildcapture.core.TileGrid;
 import com.tunwell.buildcapture.network.ModNetwork;
 import com.tunwell.buildcapture.network.PreviewRequestPacket;
 import net.minecraft.block.Block;
@@ -47,6 +48,10 @@ public final class PlacementPreview {
     @Nullable private static Direction snappedFace;
     private static FaceAnchor anchor = FaceAnchor.CENTER;
     private static PlacementMode mode = PlacementMode.INCLUDE_AIR;
+    private static TileGrid grid = TileGrid.SINGLE;
+    @Nullable private static PlacementLayout layout;
+    @Nullable private static Direction repeat;
+    private static boolean tiling;
     private static boolean blueprint;
     private static Map<Block, Block> changes = Collections.emptyMap();
 
@@ -76,7 +81,62 @@ public final class PlacementPreview {
     }
 
     static PlacementRequest request(boolean allowOverflow) {
-        return new PlacementRequest(transform, origin, mode, changes, false, allowOverflow);
+        return new PlacementRequest(transform, origin, mode, changes, false, allowOverflow, grid);
+    }
+
+    static PlacementLayout layout() {
+        if (layout == null) layout = new PlacementLayout(origin, size(), grid);
+        return layout;
+    }
+
+    private static void moved() {
+        layout = null;
+        PreviewSurvey.changed();
+    }
+
+    static TileGrid grid() { return grid; }
+    static boolean tiling() { return tiling; }
+    @Nullable static Direction repeat() { return repeat; }
+
+    static void toggleTiling() {
+        if (active() && !blueprint) tiling = !tiling;
+    }
+
+    static void extend(Direction direction) {
+        if (!active() || !tiling) return;
+        TileGrid next = grid.extend(direction.getAxis().ordinal(), direction.getAxisDirection().getStep());
+        if (next == null || !next.fits(size())) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null) mc.player.displayClientMessage(next == null
+                    ? new TranslationTextComponent("buildcapture.preview.grid_limit", TileGrid.MAX_COPIES)
+                    : new TranslationTextComponent("buildcapture.capture.grid_limit", TileGrid.MAX_CELLS), true);
+            return;
+        }
+        grid = next;
+        moved();
+    }
+
+    static void toggleRepeat() {
+        Minecraft mc = Minecraft.getInstance();
+        if (active() && !blueprint && mc.player != null) {
+            repeat = repeat == null ? Direction.orderedByNearest(mc.player)[0] : null;
+        }
+    }
+
+    static void adjacent() {
+        Minecraft mc = Minecraft.getInstance();
+        if (active() && !blueprint && mc.player != null) step(Direction.orderedByNearest(mc.player)[0]);
+    }
+
+    private static void step(Direction direction) {
+        // Don't clamp this to the world ceiling: that would overlap the previous paste.
+        origin = layout().adjacent(direction);
+        moved();
+    }
+
+    static void placed() {
+        if (repeat == null) stop();
+        else step(repeat);
     }
 
     static void toggleAir() {
@@ -115,7 +175,7 @@ public final class PlacementPreview {
         snappedFace = block.getDirection();
         anchor = FaceAnchor.CENTER;
         origin = block.getBlockPos().relative(snappedFace).subtract(anchorOffset());
-        PreviewSurvey.changed();
+        moved();
     }
 
     static void cycleAnchor() {
@@ -123,7 +183,7 @@ public final class PlacementPreview {
         BlockPos fixed = contact();
         anchor = anchor.next(size(), snappedFace.getAxis().ordinal(), snappedFace.getAxisDirection().getStep());
         origin = fixed.subtract(anchorOffset());
-        PreviewSurvey.changed();
+        moved();
     }
 
     /** Block list from the server, or {@code null} while loading or when it is too large. */
@@ -134,10 +194,7 @@ public final class PlacementPreview {
 
     /** Footprint after rotation, as {x, y, z}. */
     public static int[] size() {
-        if (transform.steps % 2 == 0) {
-            return new int[]{sizeX, sizeY, sizeZ};
-        }
-        return new int[]{sizeZ, sizeY, sizeX};
+        return transform.size(sizeX, sizeY, sizeZ);
     }
 
     public static boolean blueprint() {
@@ -180,9 +237,12 @@ public final class PlacementPreview {
         }
         snappedFace = null;
         anchor = FaceAnchor.CENTER;
+        grid = TileGrid.SINGLE;
+        repeat = null;
+        tiling = false;
         origin = defaultOrigin(minecraft);
         clamp();
-        PreviewSurvey.changed();
+        moved();
     }
 
     public static void move(int dx, int dy, int dz) {
@@ -191,7 +251,7 @@ public final class PlacementPreview {
         }
         origin = origin.offset(dx, dy, dz);
         if (dy != 0) clamp();
-        PreviewSurvey.changed();
+        moved();
     }
 
     /** Moves along the player's horizontal facing. */
@@ -240,7 +300,7 @@ public final class PlacementPreview {
         transform = next;
         origin = fixed.subtract(anchorOffset());
         if (ghost != null) ghost.rebuild(transform);
-        PreviewSurvey.changed();
+        moved();
     }
 
     public static void confirm() {
@@ -268,7 +328,10 @@ public final class PlacementPreview {
         transform = PlacementTransform.IDENTITY;
         snappedFace = null;
         mode = PlacementMode.INCLUDE_AIR;
-        PreviewSurvey.changed();
+        grid = TileGrid.SINGLE;
+        tiling = false;
+        repeat = null;
+        moved();
         blueprint = false;
         changes = Collections.emptyMap();
     }
@@ -292,9 +355,10 @@ public final class PlacementPreview {
         PlacementPreview.sizeX = sizeX;
         PlacementPreview.sizeY = sizeY;
         PlacementPreview.sizeZ = sizeZ;
+        if (!grid.fits(size())) grid = TileGrid.SINGLE;
         if (snappedFace != null) origin = fixed.subtract(anchorOffset());
         else clamp();
-        PreviewSurvey.changed();
+        moved();
         if ((blueprint || !changes.isEmpty()) && (limited || positions.length == 0 || palette.length == 0
                 || positions.length != indexes.length)) {
             planMessage(limited ? "large" : "empty");
@@ -337,17 +401,12 @@ public final class PlacementPreview {
 
     /** True when the footprint would leave the build height. */
     public static boolean outsideWorld() {
-        if (origin == null) {
-            return false;
-        }
-        int height = buildHeight();
-        return origin.getY() < 0 || (long) origin.getY() + sizeY > height;
+        return origin != null && layout().outsideWorld(buildHeight());
     }
 
     static boolean tooFar() {
         Minecraft mc = Minecraft.getInstance();
-        return !blueprint && origin != null && mc.player != null && mc.player.blockPosition().distSqr(origin)
-                > StructureActions.MAX_PLACE_DISTANCE * StructureActions.MAX_PLACE_DISTANCE;
+        return !blueprint && origin != null && mc.player != null && layout().tooFar(mc.player.blockPosition());
     }
 
     private static void clamp() {

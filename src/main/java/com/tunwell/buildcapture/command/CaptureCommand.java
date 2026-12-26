@@ -14,6 +14,7 @@ import com.tunwell.buildcapture.capture.StructureActions;
 import com.tunwell.buildcapture.capture.StructureCatalog;
 import com.tunwell.buildcapture.capture.StructureLibrary;
 import com.tunwell.buildcapture.config.BuildCaptureConfig;
+import com.tunwell.buildcapture.core.TileGrid;
 import com.tunwell.buildcapture.network.CaptureBoxPacket;
 import com.tunwell.buildcapture.network.CaptureCommandPacket;
 import com.tunwell.buildcapture.network.ModNetwork;
@@ -34,6 +35,7 @@ import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.resources.ResourcePackList;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.Direction;
 import net.minecraft.util.Mirror;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
@@ -410,6 +412,9 @@ public final class CaptureCommand {
         CommandSource source = player.createCommandSourceStack();
         StructureActions.PlaceStatus status = StructureActions.place(player, id, request, null);
         switch (status) {
+            case GRID_LIMIT:
+                source.sendFailure(Messages.forSource(source, "buildcapture.capture.grid_limit", TileGrid.MAX_CELLS));
+                return 0;
             case UNDO_LIMIT:
                 source.sendFailure(Messages.forSource(source, "buildcapture.capture.undo_limit",
                         BuildCaptureConfig.CAPTURE_UNDO_MAX_BLOCKS.get()));
@@ -426,7 +431,8 @@ public final class CaptureCommand {
                 PlacementTransform transform = request.transform;
                 String key = status == StructureActions.PlaceStatus.PLACED
                         ? "buildcapture.capture.placed" : "buildcapture.capture.placed_no_undo";
-                source.sendSuccess(Messages.forSource(source, key, id.toString(),
+                String label = id.toString() + (request.grid.copies > 1 ? " × " + request.grid.copies : "");
+                source.sendSuccess(Messages.forSource(source, key, label,
                         origin.getX(), origin.getY(), origin.getZ(), transform.steps * 90, transform.mirrorAxis()), false);
                 return 1;
             case NOT_FOUND:
@@ -460,6 +466,20 @@ public final class CaptureCommand {
         private PlacementMode mode = PlacementMode.INCLUDE_AIR;
         private boolean replaceContainers;
         private boolean allowOverflow;
+        private TileGrid grid = TileGrid.SINGLE;
+
+        /** Counts include the first tile, e.g. east=4 up=2 creates a wall of eight copies. */
+        private boolean addAxis(String word) {
+            int split = word.indexOf('=');
+            if (split < 1 || !word.substring(split + 1).matches("[1-9][0-9]?")) return false;
+            Direction direction = Direction.byName(word.substring(0, split));
+            if (direction == null) return false;
+            int axis = direction.getAxis().ordinal();
+            int count = Integer.parseInt(word.substring(split + 1));
+            if (count < 2 || grid.steps(axis) != 0) return false;
+            grid = grid.extend(axis, (count - 1) * direction.getAxisDirection().getStep());
+            return grid != null;
+        }
 
         @Nullable
         private static PlaceOptions parse(String raw) {
@@ -480,7 +500,7 @@ public final class CaptureCommand {
                     options.mirror = word.equals("mirrorx") ? Mirror.FRONT_BACK : Mirror.LEFT_RIGHT;
                 } else if (options.steps == 0 && (word.equals("90") || word.equals("180") || word.equals("270"))) {
                     options.steps = Integer.parseInt(word) / 90;
-                } else {
+                } else if (!options.addAxis(word)) {
                     return null;
                 }
             }
@@ -498,7 +518,7 @@ public final class CaptureCommand {
         BlockPos origin = player.blockPosition().relative(player.getDirection(), 2).below();
         return placeAt(player, parseId(options.name), new PlacementRequest(
                 new PlacementTransform(options.steps, options.mirror), origin, options.mode,
-                Collections.emptyMap(), options.replaceContainers, options.allowOverflow));
+                Collections.emptyMap(), options.replaceContainers, options.allowOverflow, options.grid));
     }
 
     public static int unplace(ServerPlayerEntity player) {
@@ -596,7 +616,7 @@ public final class CaptureCommand {
         if (start == 0) return suggestIds(context, builder);
         SuggestionsBuilder next = builder.createOffset(builder.getStart() + start);
         for (String option : new String[]{"90", "180", "270", "mirrorx", "mirrorz", "noair", "aironly",
-                "replacecontainers", "noundo"}) {
+                "replacecontainers", "noundo", "north=2", "south=2", "east=2", "west=2", "up=2", "down=2"}) {
             if (option.startsWith(next.getRemaining()) && PlaceOptions.parse(raw.substring(0, start) + option) != null) {
                 next.suggest(option);
             }

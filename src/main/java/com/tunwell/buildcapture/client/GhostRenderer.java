@@ -20,6 +20,8 @@ import net.minecraftforge.client.model.data.EmptyModelData;
 import org.lwjgl.opengl.GL11;
 
 import javax.annotation.Nullable;
+import java.util.Collections;
+import java.util.List;
 import java.util.Random;
 
 /**
@@ -52,13 +54,18 @@ final class GhostRenderer {
     }
 
     static void draw(MatrixStack matrixStack, GhostStructure ghost, BlockPos origin) {
+        draw(matrixStack, ghost, Collections.singletonList(origin));
+    }
+
+    static void draw(MatrixStack matrixStack, GhostStructure ghost, List<BlockPos> origins) {
         Minecraft minecraft = Minecraft.getInstance();
         ClientWorld level = minecraft.level;
         if (level == null) {
             return;
         }
         int alpha = alpha();
-        VertexBuffer mesh = mesh(ghost, origin, alpha, level);
+        // Bake the preview once, even if the row spans multiple biome tint cells.
+        VertexBuffer mesh = mesh(ghost, origins.get(0), alpha, level);
         if (mesh == null) {
             return;
         }
@@ -71,8 +78,6 @@ final class GhostRenderer {
         RenderSystem.depthMask(false);
         RenderSystem.color4f(1.0F, 1.0F, 1.0F, 1.0F);
 
-        matrixStack.pushPose();
-        matrixStack.translate(origin.getX(), origin.getY(), origin.getZ());
         mesh.bind();
         FORMAT.setupBufferState(0L);
 
@@ -85,18 +90,26 @@ final class GhostRenderer {
             RenderSystem.colorMask(false, false, false, false);
             RenderSystem.depthMask(true);
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
-            mesh.draw(matrixStack.last().pose(), GL11.GL_QUADS);
+            drawCopies(matrixStack, mesh, origins);
             RenderSystem.colorMask(true, true, true, true);
         }
 
         RenderSystem.depthMask(false);
-        mesh.draw(matrixStack.last().pose(), GL11.GL_QUADS);
+        drawCopies(matrixStack, mesh, origins);
 
         VertexBuffer.unbind();
         FORMAT.clearBufferState();
-        matrixStack.popPose();
 
         RenderSystem.disableTexture();
+    }
+
+    private static void drawCopies(MatrixStack stack, VertexBuffer mesh, List<BlockPos> origins) {
+        for (BlockPos pos : origins) {
+            stack.pushPose();
+            stack.translate(pos.getX(), pos.getY(), pos.getZ());
+            mesh.draw(stack.last().pose(), GL11.GL_QUADS);
+            stack.popPose();
+        }
     }
 
     /** Frees the cached buffer; must be called on the render thread. */

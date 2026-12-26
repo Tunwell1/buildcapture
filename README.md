@@ -1,4 +1,4 @@
-# Build Capture 1.4.0-alpha.3
+# Build Capture 1.4.0-alpha.4
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5-62B47A?style=flat-square)
 ![Forge](https://img.shields.io/badge/Forge-36.2.42%2B-orange?style=flat-square)
@@ -11,7 +11,23 @@ Save a Minecraft build as a vanilla `.nbt` structure, take it to another world a
 
 **[Quick start](#quick-start) · [Library and palette](#in-game-browser) · [Live blueprints](#live-blueprints) · [Commands](#commands) · [Build from source](#building-from-source)**
 
-## In development: safer placement
+## In development: rows, walls and floors
+
+Build a fence from a short section, or cover a courtyard with one patterned tile. Select **Place** and position the first copy. The amber outline marks that copy when you add more.
+
+1. Press `U` to edit the grid. Use the arrow keys to extend a row relative to the direction you face. Press the opposite arrow to shorten it.
+2. Extend along a second axis for a floor, or press `Page Up` / `Page Down` to make a wall. Press `U` again to move the whole grid without resizing it.
+3. Check the combined counts and right-click once to paste. **Undo placement** or `/capture unplace` restores the whole grid in one go.
+
+<p align="center">
+  <img src="screenshots/16-repeat-wall.jpg" width="49%" alt="Two garden wall sections already placed with the next pair lined up to the east">
+  <img src="screenshots/17-tiled-courtyard.jpg" width="49%" alt="Six copies of a patterned floor tile in a three-by-two grid, with 54 blocks to add">
+</p>
+<p align="center"><em>Repeat advances the wall by two sections. The courtyard uses six copies of a 3×3 tile in one paste.</em></p>
+
+**Next to the last copy.** Look along the desired axis and press `Y` to move by exactly one full footprint, including any grid and rotation. To keep going, press `K` to lock the current direction. After each successful paste, the preview steps that way and waits for a fresh confirmation. You can look around without changing direction. Press `K` again to switch repeat off, or `Esc` to finish. Each confirmation is a separate edit; only the most recent one can be undone.
+
+### Safer placement
 
 Select **Place** and pause over a spot. The server counts additions, replacements, protected blocks and skipped cells. **Red** outlines mark existing blocks that would change or disappear. **Purple** marks protected block entities, including chests, barrels and furnaces. Press `J` to compare modes before you paste.
 
@@ -74,10 +90,10 @@ You can also run `/capture place house/wing 90 mirrorx noair`. This mirrors the 
 
 1. Install Forge 1.16.5.
 2. [Build this development version from source](#building-from-source). For published builds, see [GitHub Releases](https://github.com/Tunwell1/buildcapture/releases) or [CurseForge](https://www.curseforge.com/minecraft/mc-mods/build-capture/files).
-3. Put `buildcapture-1.4.0-alpha.3+mc1.16.5+forge.jar` in the `mods` folder of your singleplayer installation or server. Install it on multiplayer clients too for the visual tools.
+3. Put `buildcapture-1.4.0-alpha.4+mc1.16.5+forge.jar` in the `mods` folder of your singleplayer installation or server. Install it on multiplayer clients too for the visual tools.
 4. Start the game. `/capture` needs operator (permission level 2).
 
-**Upgrading from an earlier build?** This alpha uses network protocol **11**. Update the server and all clients running Build Capture together. Players without the client mod can still join.
+**Upgrading from an earlier build?** This alpha uses network protocol **12**. Update the server and all clients running Build Capture together. Players without the client mod can still join.
 
 ## Quick start
 
@@ -98,7 +114,7 @@ You can also run `/capture place house/wing 90 mirrorx noair`. This mirrors the 
 | `/capture shrink <direction> [blocks]` | Shrink it from one side; the box keeps at least one block. |
 | `/capture move <direction> [blocks]` | Move the whole box without changing its size. |
 | `/capture save <name>` | Save the box as a datapack structure. |
-| `/capture place <name> [90\|180\|270] [mirrorx\|mirrorz] [noair\|aironly] [replacecontainers] [noundo]` | Place a capture in front of you. Mirror before rotation. Press Tab for available options. |
+| `/capture place <name> [90\|180\|270] [mirrorx\|mirrorz] [noair\|aironly] [replacecontainers] [noundo] [direction=count] [direction=count]` | Place a capture or grid in front of you. Mirror before rotation. Press Tab for available options. |
 | `/capture unplace` | Undo your last placement in this session, in its original dimension. |
 | `/capture history <name>` | List up to 20 world and 20 library backups, newest first in each group. Click to fill in a restore command. |
 | `/capture restore <name> <version>` | Restore a version from history to the world and configured library. Works for deleted structures too. |
@@ -111,6 +127,16 @@ You can also run `/capture place house/wing 90 mirrorx noair`. This mirrors the 
 | `/capture reload` | Rescan and enable the capture datapack. |
 
 Directions are `north`, `south`, `east`, `west`, `up` and `down` (north is `-Z`). Expanding is refused only if the result would leave the build height of the current dimension.
+
+**Tiling examples.** Counts include the first copy. Use `direction=count` on one or two different world axes, in any order. Each count starts at 2. Omit an axis for a single copy along it.
+
+```text
+/capture place garden_wall east=4 noair
+/capture place garden_wall west=4 up=2 mirrorx noair
+/capture place courtyard_tile 90 west=3 south=2 aironly
+```
+
+These place a four-section row, a two-level wall of eight sections, and a rotated six-tile floor. Grids allow **64 copies** and **262,144 cells** in total, counting template air. Every copy must fit the build height and have its origin within 256 blocks of you. The server checks the combined undo limit before writing the first copy. `noundo` only overrides that undo limit.
 
 ## Keys
 
@@ -125,9 +151,12 @@ Everything can be rebound under **Controls → "Build Capture"**.
 | `G` | Snap the preview to any block face up to 64 blocks away. |
 | `H` | After snapping, cycle through the center and distinct corners of the contact face. |
 | `J` | Cycle **Include air**, **Skip air** and **Air only** during a paste preview. |
+| `U` | Switch the paste movement keys between resizing the grid and moving it. |
+| `Y` | Step by one full preview footprint in the direction you look, including up or down. |
+| `K` | Toggle repeat in the current look direction. Each paste still needs confirmation. |
 | `M` | Cycle the placement or blueprint preview through X mirror, Z mirror and off. |
 | `B` | Open materials and layer controls for a pinned blueprint. |
-| `Home` | Bring the preview back in front of you. After pinning a guide, resume automatic layers. |
+| `Home` | Return to one copy in front of you and clear snap, grid and repeat. After pinning a guide, resume automatic layers. |
 | `Left Alt` (hold) | Edit the selection — see [Editing the box](#editing-the-box). |
 
 The corner/save keys run exactly the same server code as the commands, so the checks and messages are identical and the chat window is never needed.
@@ -194,7 +223,7 @@ Up to 64 swaps apply together to the current selection; choosing another build o
 
 - **Import .nbt** opens the system file dialog; you can also drop `.nbt` files onto the game window. The file is uploaded to the server in chunks, validated there, and written to both the world datapack and the shared library under a free id (`castle.nbt` → `buildcapture:castle`, or `buildcapture:castle_2` if taken). Only operators can import.
 - **Delete** removes the entry from both places, keeping a backup, and asks for a second click first.
-- **Include air / Skip air / Air only** sets the initial [placement mode](#in-development-safer-placement). You can change it with `J` during the preview.
+- **Include air / Skip air / Air only** sets the initial [placement mode](#safer-placement). You can change it with `J` during the preview.
 - **Undo placement** restores the blocks and block inventories your last placement replaced. It is independent of **Undo file**, which reverts your last save, import, delete or version restore.
 - **History** lets you pick a timestamp from the World or Library tab and press **Restore**. The current version is backed up before replacement.
 - **Open library folder** opens `buildcapture_structures` in the file manager (only meaningful when the server runs on your own machine).
@@ -207,9 +236,11 @@ Uploading is capped by `capture.importMaxMb`. The server validates library chang
 
 **Checking terrain.** The server inspects loaded chunks after you stop moving the preview. The panel flags incomplete counts when chunks are missing. It draws up to 256 outlines per color; the counts cover all checked cells. The survey includes template air, rotations, mirrors and material changes. It counts direct block edits, not entities or later physics such as flowing water. The server checks the actual destination again during placement.
 
+**Reading a grid.** The dimensions at the top describe one copy. `3 -X × 2 +Z` means three copies to the west and two to the south, including the amber first copy. The grid directions stay in world space when you rotate the template. The spacing follows its rotated size, including any empty border. Grids and repeat apply to **Place** only.
+
 **Undo limit.** If the edit exceeds the server's limit, normal confirmation stops. Hold `Shift` and right-click to place without undo, or add `noundo` to the command. If the edit grows past the limit after the survey, the server stops before writing any blocks. A paste that changes nothing keeps your previous undo.
 
-**Snapping.** Aim at the top, side or underside of a block and press `G`. The preview box sits flush against the face. The panel now shows the amber cell's coordinates instead of the minimum corner. `H` changes which part of the preview touches that cell. For even lengths, the center uses the lower of the two middle coordinates. Arrow keys move the contact point with the build. `Home` clears the snap and restores the starting position relative to you, keeping rotation, mirror, palette and air settings.
+**Snapping.** Aim at the top, side or underside of a block and press `G`. The first copy sits flush against the face. The panel now shows the amber cell's coordinates instead of the minimum corner. `H` changes which part of that copy touches the cell. For even lengths, the center uses the lower of the two middle coordinates. Moving the grid moves the contact point with it. `Home` clears the snap, grid and repeat direction and restores the starting position relative to you, keeping rotation, mirror, palette and air settings.
 
 Scroll to move it five blocks, press `M` to mirror it or `R` to rotate it, use the arrow keys to move one block, and `Page Up` / `Page Down` to adjust height. Hold `Left Alt` while scrolling to rotate, or `V` while scrolling to change height. Right-click (or Enter) places it; middle-click or Escape cancels — nothing is written until you confirm.
 

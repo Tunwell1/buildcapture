@@ -57,6 +57,12 @@ public final class CaptureKeys {
             "key.buildcapture.preview_anchor", GLFW.GLFW_KEY_H, CATEGORY);
     public static final KeyBinding PREVIEW_AIR = new KeyBinding(
             "key.buildcapture.preview_air", GLFW.GLFW_KEY_J, CATEGORY);
+    public static final KeyBinding PREVIEW_REPEAT = new KeyBinding(
+            "key.buildcapture.preview_repeat", GLFW.GLFW_KEY_K, CATEGORY);
+    public static final KeyBinding PREVIEW_ADJACENT = new KeyBinding(
+            "key.buildcapture.preview_adjacent", GLFW.GLFW_KEY_Y, CATEGORY);
+    public static final KeyBinding PREVIEW_TILE = new KeyBinding(
+            "key.buildcapture.preview_tile", GLFW.GLFW_KEY_U, CATEGORY);
     public static final KeyBinding PREVIEW_FORWARD = new KeyBinding(
             "key.buildcapture.preview_forward", GLFW.GLFW_KEY_UP, CATEGORY);
     public static final KeyBinding PREVIEW_BACK = new KeyBinding(
@@ -111,6 +117,9 @@ public final class CaptureKeys {
             ClientRegistry.registerKeyBinding(PREVIEW_SNAP);
             ClientRegistry.registerKeyBinding(PREVIEW_ANCHOR);
             ClientRegistry.registerKeyBinding(PREVIEW_AIR);
+            ClientRegistry.registerKeyBinding(PREVIEW_REPEAT);
+            ClientRegistry.registerKeyBinding(PREVIEW_ADJACENT);
+            ClientRegistry.registerKeyBinding(PREVIEW_TILE);
             ClientRegistry.registerKeyBinding(PREVIEW_FORWARD);
             ClientRegistry.registerKeyBinding(PREVIEW_BACK);
             ClientRegistry.registerKeyBinding(PREVIEW_LEFT);

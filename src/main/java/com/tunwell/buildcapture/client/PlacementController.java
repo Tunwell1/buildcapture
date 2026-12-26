@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screen.IngameMenuScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.util.Direction;
 import net.minecraft.util.Util;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -127,6 +128,9 @@ public final class PlacementController {
         boolean snap = CaptureKeys.PREVIEW_SNAP.consumeClick();
         boolean anchor = CaptureKeys.PREVIEW_ANCHOR.consumeClick();
         boolean air = CaptureKeys.PREVIEW_AIR.consumeClick();
+        boolean repeat = CaptureKeys.PREVIEW_REPEAT.consumeClick();
+        boolean adjacent = CaptureKeys.PREVIEW_ADJACENT.consumeClick();
+        boolean tile = CaptureKeys.PREVIEW_TILE.consumeClick();
         boolean forward = CaptureKeys.PREVIEW_FORWARD.consumeClick();
         boolean back = CaptureKeys.PREVIEW_BACK.consumeClick();
         boolean left = CaptureKeys.PREVIEW_LEFT.consumeClick();
@@ -155,11 +159,26 @@ public final class PlacementController {
         if (snap) PlacementPreview.snap();
         if (anchor) PlacementPreview.cycleAnchor();
         if (air) PlacementPreview.toggleAir();
+        if (event.getAction() == GLFW.GLFW_PRESS) {
+            if (repeat) PlacementPreview.toggleRepeat();
+            if (adjacent) PlacementPreview.adjacent();
+            if (tile) PlacementPreview.toggleTiling();
+        }
         if (rotate) {
             PlacementPreview.rotate();
         }
         if (mirror) {
             PlacementPreview.mirror();
+        }
+        if (PlacementPreview.tiling() && minecraft.player != null) {
+            Direction facing = minecraft.player.getDirection();
+            if (forward) PlacementPreview.extend(facing);
+            if (back) PlacementPreview.extend(facing.getOpposite());
+            if (left) PlacementPreview.extend(facing.getCounterClockWise());
+            if (right) PlacementPreview.extend(facing.getClockWise());
+            if (up) PlacementPreview.extend(Direction.UP);
+            if (down) PlacementPreview.extend(Direction.DOWN);
+            return;
         }
         if (forward) {
             PlacementPreview.moveForward(step);
@@ -187,6 +206,9 @@ public final class PlacementController {
         drain(CaptureKeys.PREVIEW_SNAP);
         drain(CaptureKeys.PREVIEW_ANCHOR);
         drain(CaptureKeys.PREVIEW_AIR);
+        drain(CaptureKeys.PREVIEW_REPEAT);
+        drain(CaptureKeys.PREVIEW_ADJACENT);
+        drain(CaptureKeys.PREVIEW_TILE);
         drain(CaptureKeys.PREVIEW_FORWARD);
         drain(CaptureKeys.PREVIEW_BACK);
         drain(CaptureKeys.PREVIEW_LEFT);

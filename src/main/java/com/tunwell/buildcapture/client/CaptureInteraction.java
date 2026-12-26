@@ -124,7 +124,7 @@ public final class CaptureInteraction {
         // The ghost owns the save key and the preview movement bindings while it
         // is on screen; Enter places it instead of opening the save dialog.
         if (PlacementPreview.active()) {
-            if (save) {
+            if (save && event.getAction() == GLFW.GLFW_PRESS) {
                 PlacementPreview.confirm();
             }
             return;

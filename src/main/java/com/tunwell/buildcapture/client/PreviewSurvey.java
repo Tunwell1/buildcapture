@@ -49,13 +49,13 @@ public final class PreviewSurvey {
     public static void receive(int reply, @Nullable PlacementImpact report, boolean placed) {
         if (reply != serial || !PlacementPreview.active() || PlacementPreview.blueprint()) return;
         if (placing) {
-            if (placed) PlacementPreview.stop();
+            if (placed) PlacementPreview.placed();
             else changed(); // The world or the server's undo limit may have changed.
             return;
         }
         impact = report;
         failed = report == null;
         int[] size = PlacementPreview.size();
-        delay = (long) size[0] * size[1] * size[2] > 32768 ? 200 : 40;
+        delay = (long) size[0] * size[1] * size[2] * PlacementPreview.grid().copies > 32768 ? 200 : 40;
     }
 }

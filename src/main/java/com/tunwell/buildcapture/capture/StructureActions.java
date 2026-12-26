@@ -269,6 +269,7 @@ public final class StructureActions {
         PLACED_NO_UNDO,
         SURVEYED,
         UNDO_LIMIT,
+        GRID_LIMIT,
         UNCHANGED,
         INVALID,
         NOT_FOUND,
@@ -310,7 +311,6 @@ public final class StructureActions {
     public static PlaceStatus place(ServerPlayerEntity player, @Nullable ResourceLocation id,
                                     PlacementRequest request, @Nullable PlacementImpact report) {
         if (!MaterialPalette.valid(request.changes)) return PlaceStatus.INVALID_PALETTE;
-        BlockPos origin = request.origin;
         PlacementTransform transform = request.transform;
         if (id == null || !CaptureExporter.isSafeId(id)) {
             return PlaceStatus.INVALID;
@@ -324,22 +324,19 @@ public final class StructureActions {
         }
 
         ServerWorld world = player.getLevel();
-        if (player.blockPosition().distSqr(origin) > MAX_PLACE_DISTANCE * MAX_PLACE_DISTANCE) {
-            return PlaceStatus.TOO_FAR;
-        }
         BlockPos size = template.getSize();
-        if (origin.getY() < 0
-                || (long) origin.getY() + size.getY() > world.dimensionType().logicalHeight()) {
-            return PlaceStatus.OUT_OF_WORLD;
-        }
+        int[] tile = transform.size(size.getX(), size.getY(), size.getZ());
+        if (!request.grid.fits(tile)) return PlaceStatus.GRID_LIMIT;
+        PlacementLayout layout = new PlacementLayout(request.origin, tile, request.grid);
+        if (layout.tooFar(player.blockPosition())) return PlaceStatus.TOO_FAR;
+        if (layout.outsideWorld(world.dimensionType().logicalHeight())) return PlaceStatus.OUT_OF_WORLD;
 
-        BlockPos placementOrigin = transform.origin(origin, size.getX(), size.getZ());
         PlacementSettings settings = new PlacementSettings()
                 .setMirror(transform.mirror)
                 .setRotation(transform.rotation())
                 .setIgnoreEntities(report != null || request.mode == PlacementMode.AIR_ONLY)
                 .setKnownShape(true);
-        return PlacementUndo.place(player, template, placementOrigin, settings, request, report);
+        return PlacementUndo.place(player, template, layout, settings, request, report);
     }
 
     public static void delete(ServerPlayerEntity player, @Nullable ResourceLocation id) {

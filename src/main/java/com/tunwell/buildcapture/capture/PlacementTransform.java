@@ -32,6 +32,10 @@ public final class PlacementTransform {
         return mirror == Mirror.FRONT_BACK ? "X" : mirror == Mirror.LEFT_RIGHT ? "Z" : "—";
     }
 
+    public int[] size(int x, int y, int z) {
+        return steps % 2 == 0 ? new int[]{x, y, z} : new int[]{z, y, x};
+    }
+
     /** Keep the minimum corner of the footprint fixed for both the ghost and the paste. */
     public BlockPos origin(BlockPos corner, int sizeX, int sizeZ) {
         return Template.getZeroPositionWithTransform(corner, mirror, rotation(), sizeX, sizeZ);

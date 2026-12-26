@@ -10,6 +10,7 @@ import com.tunwell.buildcapture.capture.PlacementTransform;
 import com.tunwell.buildcapture.capture.StructureActions;
 import com.tunwell.buildcapture.command.CaptureCommand;
 import com.tunwell.buildcapture.config.BuildCaptureConfig;
+import com.tunwell.buildcapture.core.TileGrid;
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.ServerPlayerEntity;
 import net.minecraft.network.PacketBuffer;
@@ -105,6 +106,7 @@ public final class StructureActionPacket {
             buffer.writeBlockPos(request.origin);
             buffer.writeByte(request.mode.ordinal());
             buffer.writeBoolean(request.allowOverflow);
+            for (int axis = 0; axis < 3; axis++) buffer.writeByte(request.grid.steps(axis));
             buffer.writeVarInt(request.changes.size());
             request.changes.forEach((from, to) -> {
                 buffer.writeResourceLocation(Registry.BLOCK.getKey(from));
@@ -132,6 +134,8 @@ public final class StructureActionPacket {
             int mode = buffer.readUnsignedByte();
             if (mode >= PlacementMode.values().length) throw new IllegalArgumentException("Invalid placement mode");
             boolean allowOverflow = buffer.readBoolean();
+            TileGrid grid = TileGrid.create(buffer.readByte(), buffer.readByte(), buffer.readByte());
+            if (grid == null) throw new IllegalArgumentException("Invalid tile grid");
             int count = buffer.readVarInt();
             if (count < 0 || count > MaterialPalette.MAX_CHANGES) throw new IllegalArgumentException("Palette size");
             Map<Block, Block> changes = new HashMap<>();
@@ -141,7 +145,7 @@ public final class StructureActionPacket {
                 changes.put(from, to);
             }
             PlacementRequest request = new PlacementRequest(transform, pos, PlacementMode.values()[mode],
-                    changes, false, allowOverflow);
+                    changes, false, allowOverflow, grid);
             return new StructureActionPacket(action, id, request, serial, "");
         }
         if (action == Action.RESTORE) return restore(id, buffer.readUtf(20));

@@ -3,6 +3,7 @@ package com.tunwell.buildcapture;
 import com.mojang.authlib.GameProfile;
 import com.tunwell.buildcapture.capture.*;
 import com.tunwell.buildcapture.config.BuildCaptureConfig;
+import com.tunwell.buildcapture.core.TileGrid;
 import com.tunwell.buildcapture.template.TemplateExport;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.block.Block;
@@ -224,6 +225,7 @@ public final class ServerProbe {
         palette();
         mirrors();
         safePlacement();
+        tiledPlacement();
         try (java.util.stream.Stream<Path> files = Files.walk(Paths.get("."))) {
             check(files.noneMatch(p -> p.getFileName().toString().matches("(restore|undo)-.*\\.tmp")),
                     "transaction temp files cleaned");
@@ -402,6 +404,16 @@ public final class ServerProbe {
         List<ArmorStandEntity> copies = world.getEntitiesOfClass(ArmorStandEntity.class, box);
         check(copies.size() == 1 && command(alice, "unplace") == 1 && copies.get(0).removed && !stand.removed,
                 "only the spawned copy is removed");
+        AxisAlignedBB rowBox = new AxisAlignedBB(target.above()).expandTowards(0, 0, 2);
+        int placed = command(alice, "place " + id + " south=3 noair");
+        // The previous undo ran in this same tick. Removed stands still live in the chunk index.
+        List<ArmorStandEntity> row = world.getEntitiesOfClass(ArmorStandEntity.class, rowBox, entity -> !entity.removed);
+        Set<BlockPos> positions = new HashSet<>();
+        for (ArmorStandEntity entity : row) positions.add(entity.blockPosition());
+        check(placed == 1 && row.size() == 3 && positions.containsAll(Arrays.asList(target.above(),
+                target.above().south(), target.above().south(2))), "one entity per tile, none from preflight: " + positions);
+        check(command(alice, "unplace") == 1 && row.size() == 3 && row.stream().allMatch(entity -> entity.removed)
+                && !stand.removed, "row undo removes all copies and leaves source entity alone");
         stand.remove();
         ResourceLocation large = id("overflow");
         save(alice, large, 10);
@@ -470,5 +482,95 @@ public final class ServerProbe {
         check(StructureActions.place(alice, id, mirror, rotated) == StructureActions.PlaceStatus.SURVEYED
                 && !rotated.replacements.contains(target.south(3)) && !rotated.replacements.contains(target.south(2))
                 && rotated.added + rotated.replaced == 2, "mirrored survey compares final palette after rotation");
+    }
+
+    private void tiledPlacement() throws Exception {
+        ResourceLocation id = id("tiles");
+        BlockPos src = start.above(28);
+        world.setBlockAndUpdate(src, Blocks.GOLD_BLOCK.defaultBlockState());
+        world.setBlockAndUpdate(src.east(2), Blocks.OAK_PLANKS.defaultBlockState());
+        CaptureSelection.setBounds(alice, src, src.east(2));
+        check(command(alice, "save " + id) == 1, "save asymmetric tile");
+        byte[] original = Files.readAllBytes(data(id));
+        String place = "place " + id + " noair ";
+        for (String invalid : new String[]{"east=1", "west=-2", "up=0", "east=65", "down=999999999999",
+                "east=2 west=2", "north=2 north=3", "east=2 up=2 north=2", "up=9 east=8", "bad=2"}) {
+            check(command(alice, place + invalid) == 0, "reject invalid tiling: " + invalid);
+        }
+        for (BlockPos p : BlockPos.betweenClosed(target.west(3), target.east(2).above())) {
+            world.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
+        }
+        world.setBlockAndUpdate(target.west(2).above(), Blocks.IRON_BLOCK.defaultBlockState());
+        check(command(alice, place + "up=2 mirrorx west=2") == 1
+                && world.getBlockState(target).is(Blocks.OAK_PLANKS)
+                && world.getBlockState(target.east(2)).is(Blocks.GOLD_BLOCK)
+                && world.getBlockState(target.west(3).above()).is(Blocks.OAK_PLANKS)
+                && world.getBlockState(target.west(2).above()).is(Blocks.IRON_BLOCK)
+                && world.getBlockState(target.west().above()).is(Blocks.GOLD_BLOCK),
+                "command pastes a mirrored wall at the exact combined undo limit");
+        world.setBlockAndUpdate(target.west().above(), Blocks.BRICKS.defaultBlockState());
+        check(command(alice, "unplace") == 0 && world.getBlockState(target).is(Blocks.OAK_PLANKS),
+                "conflict in the last tile prevents undo of the first tile");
+        world.setBlockAndUpdate(target.west().above(), Blocks.GOLD_BLOCK.defaultBlockState());
+        check(command(alice, "unplace") == 1 && world.getBlockState(target).isAir()
+                && world.getBlockState(target.west().above()).isAir() && !PlacementUndo.available(alice),
+                "one undo restores the entire wall");
+
+        BlockPos first = target.above(30);
+        BlockPos last = first.east().north(3);
+        world.setBlockAndUpdate(last, Blocks.BRICKS.defaultBlockState());
+        world.setBlockAndUpdate(last.south(2), Blocks.CHEST.defaultBlockState());
+        ChestTileEntity storage = (ChestTileEntity) world.getBlockEntity(last.south(2));
+        storage.setItem(0, new ItemStack(Items.APPLE, 4));
+        PlacementRequest floor = new PlacementRequest(new PlacementTransform(1, net.minecraft.util.Mirror.FRONT_BACK),
+                first, PlacementMode.AIR_ONLY, Collections.singletonMap(Blocks.OAK_PLANKS, Blocks.SPRUCE_PLANKS),
+                false, false, TileGrid.create(1, 0, -1));
+        PlacementImpact impact = new PlacementImpact(8);
+        check(StructureActions.place(alice, id, floor, impact) == StructureActions.PlaceStatus.SURVEYED
+                && impact.added == 6 && impact.skipped == 1 && impact.replaced == 0 && impact.protectedCount == 1
+                && impact.protectedBlocks.contains(last.south(2)) && world.getBlockState(first).isAir(),
+                "survey covers all four rotated footprints, including far chest");
+        check(StructureActions.place(alice, id, floor, null) == StructureActions.PlaceStatus.PLACED
+                && world.getBlockState(first).is(Blocks.SPRUCE_PLANKS) && world.getBlockState(first.south(2)).is(Blocks.GOLD_BLOCK)
+                && world.getBlockState(first.north(3)).is(Blocks.SPRUCE_PLANKS) && world.getBlockState(first.east()).is(Blocks.SPRUCE_PLANKS)
+                && world.getBlockState(last).is(Blocks.BRICKS) && world.getBlockEntity(last.south(2)) == storage,
+                "rotated stride, mirror, palette and aironly apply to each tile");
+        storage.setItem(0, new ItemStack(Items.APPLE, 2));
+        check(StructureActions.place(alice, id, floor, null) == StructureActions.PlaceStatus.UNCHANGED
+                && command(alice, "unplace") == 1 && storage.getItem(0).getCount() == 2
+                && world.getBlockState(first).isAir() && world.getBlockState(first.north(3)).isAir(),
+                "empty grid preserves undo, including changes to protected storage");
+
+        BlockPos edge = target.above(75);
+        PlacementRequest ceiling = new PlacementRequest(PlacementTransform.IDENTITY, edge, PlacementMode.SKIP_AIR,
+                Collections.emptyMap(), false, true, TileGrid.create(0, 1, 0));
+        check(StructureActions.place(alice, id, ceiling, null) == StructureActions.PlaceStatus.OUT_OF_WORLD
+                && world.getBlockState(edge).isAir(), "last tile over build height rejects whole array");
+        PlacementRequest far = new PlacementRequest(PlacementTransform.IDENTITY, alice.blockPosition().east(254),
+                PlacementMode.SKIP_AIR, Collections.emptyMap(), false, true, TileGrid.create(1, 0, 0));
+        check(StructureActions.place(alice, id, far, null) == StructureActions.PlaceStatus.TOO_FAR,
+                "distance is checked at every tile origin");
+        BlockPos prior = target.above(40);
+        check(StructureActions.place(alice, id, 0, prior, true) == StructureActions.PlaceStatus.PLACED,
+                "remember previous paste before rejected row");
+        BlockPos fifth = target.east(12);
+        for (int i = 0; i < 12; i++) world.setBlockAndUpdate(target.east(i), Blocks.AIR.defaultBlockState());
+        world.setBlockAndUpdate(fifth, Blocks.GOLD_BLOCK.defaultBlockState());
+        world.setBlockAndUpdate(fifth.east(2), Blocks.OAK_PLANKS.defaultBlockState());
+        PlacementRequest row = new PlacementRequest(PlacementTransform.IDENTITY, target, PlacementMode.SKIP_AIR,
+                Collections.emptyMap(), false, false, TileGrid.create(4, 0, 0));
+        PlacementImpact atLimit = new PlacementImpact(8);
+        check(StructureActions.place(alice, id, row, atLimit) == StructureActions.PlaceStatus.SURVEYED
+                && atLimit.added == 8 && !atLimit.overflow(), "matching end tile excluded from combined undo budget");
+        world.setBlockAndUpdate(fifth, Blocks.BRICKS.defaultBlockState());
+        check(command(alice, place + "east=5") == 0 && world.getBlockState(target).isAir()
+                && world.getBlockState(target.east(9)).isAir() && world.getBlockState(fifth).is(Blocks.BRICKS)
+                && command(alice, "unplace") == 1 && world.getBlockState(prior).isAir(),
+                "last tile grows beyond undo limit: no partial row, previous undo preserved");
+        check(command(alice, place + "east=5 noundo") == 1 && world.getBlockState(target).is(Blocks.GOLD_BLOCK)
+                && world.getBlockState(fifth).is(Blocks.GOLD_BLOCK) && !PlacementUndo.available(alice),
+                "explicit noundo places the complete over-limit row");
+        check(Arrays.equals(original, Files.readAllBytes(data(id))) && Arrays.equals(original, Files.readAllBytes(lib(id))),
+                "tile operations leave both NBT files byte-identical");
     }
 }
