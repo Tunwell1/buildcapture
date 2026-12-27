@@ -1,4 +1,4 @@
-# Build Capture - store copy (1.3.0)
+# Build Capture - store copy (1.4.0-alpha.5)
 
 Ready-to-paste text for CurseForge. Keep it in sync with the released jar.
 
@@ -7,22 +7,100 @@ Ready-to-paste text for CurseForge. Keep it in sync with the released jar.
 | Field | Value |
 | --- | --- |
 | Name | Build Capture |
-| Version | 1.3.0 |
+| Version | 1.4.0-alpha.5 (pre-release) |
+| CurseForge release type | Alpha |
 | Minecraft | 1.16.5 |
 | Loader | Forge 36.2.42 or newer (1.16.x) |
 | License | MIT |
 | Environment | Client and server |
 | CurseForge categories | Server Utility, Utility & QoL |
-| File | `buildcapture-1.3.0+mc1.16.5+forge.jar` |
+| File | `buildcapture-1.4.0-alpha.5+mc1.16.5+forge.jar` |
 | Mod id | `buildcapture` |
+| Network protocol | 12 |
 
 Short summary (CurseForge "Summary", under 256 characters):
 
-> Save Minecraft builds as vanilla .nbt structures, preview and place them across worlds, or rebuild them by hand with live blueprints. Includes interactive selection, a shared library, version history and undo.
+> Save builds as vanilla .nbt structures, preview safe placement with snap, mirror, repeat and grids, or follow live blueprints with per-layer supply lists. Shared library, palette, backups and undo.
 
 ---
 
 ## Description
+
+### Blueprint supplies and safer building
+
+This is a pre-release of the 1.4.0 line. It builds on the 1.3.0 foundation
+of thumbnail browsing, material swaps and blueprints that remember your build,
+and adds planning and placement tools for larger projects.
+
+**Plan every trip from a live blueprint.** Pin a **Blueprint** and press `B`.
+The materials screen compares your inventory with what the build still needs,
+for all layers or just the layer on screen. Switch between **Remaining** work
+and **Full design** from scratch, or show **Shortages only**.
+
+- **Have**, **Need**, **Bring** and **Pack as** use the final saved blueprint,
+  including any material swaps. **Bring** subtracts what you already carry once
+  per item type. **Slots** rounds up the stacks needed for that shortage using
+  each item's own stack limit, such as 64 for blocks, 16 for signs and 1 for
+  beds.
+- The list follows layer changes and updates while you build. Hover an item
+  icon or name for the exact counts and stack breakdown. On narrow screens the
+  stack breakdown moves into that tooltip.
+- Doors, tall plants and beds count once per pair, on the lower layer or at the
+  foot. Double slabs need two slabs; snow layers, sea pickles and turtle eggs
+  account for the units already in a cell. A potted flower needs a pot and a
+  plant. Standing and wall variants that share an item share your inventory
+  count. Blocks without a direct item are marked **No item** and excluded from
+  item and slot totals.
+- **Remaining** counts missing or incorrect blocks in checked chunks and warns
+  about unchecked positions. A stair that only needs turning costs no extra
+  stair. **Full design** does not depend on which chunks are loaded. The list
+  never removes anything from your inventory.
+
+**Preview what a paste will change.** Select **Place** and pause over a spot.
+The server surveys loaded chunks and reports additions, replacements, protected
+blocks and skipped cells. **Red** outlines mark existing blocks that would
+change or disappear. **Purple** marks protected block entities such as chests,
+barrels and furnaces.
+
+- Press `J` to compare **Include air**, **Skip air** (`noair`) and **Air only**
+  (`aironly`). Skip air leaves terrain in the gaps. Air only fills empty cells
+  only, leaves water and plants alone, and does not spawn template entities.
+- Existing block entities are protected in every mode by default. Only the
+  command can opt into replacing them with `replacecontainers`, which cannot
+  be combined with `aironly`.
+- The survey covers rotation, mirroring and palette changes. If an edit would
+  exceed the server's undo limit, normal confirmation stops: hold `Shift` and
+  right-click or add `noundo`. If the work grows past the limit after the
+  survey, the server stops before writing any blocks. A paste that changes
+  nothing keeps your previous undo.
+
+**Snap and mirror.** Start **Place** or **Blueprint**, aim at a block face and
+press `G` to snap the preview against it, up to 64 blocks away. Press `H` to
+cycle the center and distinct corners of the contact face. Press `M` to cycle
+mirroring along X, along Z and off; `R` rotates around the marked contact cell.
+Mirroring applies before rotation and works with palette changes, pinned guides
+and placement undo. `Home` brings the preview back in front of you and resets
+snap, grid and repeat while keeping rotation, mirror, palette and air settings.
+
+**Build rows, walls and floors.** Press `U` during a paste preview to size a
+grid with the arrow keys and `Page Up` / `Page Down`. The amber outline marks
+the first copy. Press `U` again to move the whole grid; press the opposite
+direction to shorten it. Then confirm once to place the group and use
+**Undo placement** or `/capture unplace` to restore it as one edit.
+
+- Grids can extend along up to two world axes and contain up to 64 copies and
+  262,144 cells including template air. Every copy must fit the build height
+  and start within 256 blocks of you. The preview shows a combined survey and
+  the server checks the combined undo budget before writing the first copy.
+- Look along an axis and press `Y` to step exactly one full footprint in that
+  direction, including any rotation and grid. Press `K` to lock a repeat
+  direction: after each successful paste the preview advances and waits for a
+  fresh confirmation. Look around freely while the direction stays fixed.
+  Press `K` again to switch repeat off or `Esc` to finish. Each confirmation is
+  a separate edit; only the most recent one can be undone.
+- From chat, use `direction=count` on one or two axes, for example
+  `/capture place garden_wall west=4 up=2 mirrorx noair`. Counts include the
+  first copy. Grids and repeat apply to **Place**, not blueprints.
 
 ### Turn a build into a datapack structure
 
@@ -31,39 +109,24 @@ template. Select two corners, run `/capture save castle/tower`, and the build is
 written to `world/datapacks/buildcapture_captures/`. Use it immediately with
 `/capture place`, or run `/capture reload` to make it available to structure
 blocks and vanilla commands. The output is vanilla NBT with entities and jigsaw
-blocks preserved, so the mod is not needed to *use* a capture.
+blocks preserved, so the mod is not needed to *use* a capture. Saved `.nbt`
+files are never rewritten by previews, palettes, mirrors or undo.
 
 It is a small, focused tool: no schematic format, no external editor, no
 dependency on WorldEdit.
 
-### Live blueprints
-
-Want to rebuild a creative design in survival? Press `C`, pick the capture and
-choose **Blueprint**. Rotate and position the ghost, then right-click to pin it.
-You place the blocks yourself. The guide works through one layer at a time and
-returns to an earlier layer if a finished block breaks.
-
-- **Cyan** marks missing blocks, **red** marks the wrong material and **amber**
-  flags placement mistakes such as a sideways log. A white outline and coordinates
-  point to the next block. Correct blocks disappear from the guide.
-- Press `B` for a map of the current layer and a list of remaining blocks next
-  to your inventory counts. Use `Page Up` / `Page Down` to switch layers and
-  `Home` to resume automatic mode.
-- The guide needs the client mod, operator access and a full block preview.
-  It only counts loaded chunks towards progress. Your pinned build, materials
-  and layer mode reopen when you return to the world and dimension.
-
 ### Quick start
 
-1. Install the mod on a Forge 1.16.5 server (and on your client if you want the
-   visible box and mouse editing).
+1. Install the jar on a Forge 1.16.5 server. Install it on your client too for
+   the selection box, browser, previews, blueprints and other visual tools.
 2. Aim at a block and run `/capture pos1`. Aim at the opposite corner and run
    `/capture pos2`.
-3. Run `/capture save mybase/tower`. The name is free-form: a namespace is added
-   automatically, and `castle/tower` keeps its folder.
-4. Press `C` (rebindable) or run `/capture gui` to open the browser, pick the
-   capture and press Place to preview it in the world; right-click confirms.
-   `/capture reload` makes the datapack available to structure blocks.
+3. Run `/capture save mybase/tower`. Use lowercase letters, digits, `_`, `-`,
+   `.` and `/`. A namespace is added automatically, and `castle/tower` keeps
+   its folder.
+4. Press `C` (rebindable) or run `/capture gui` to open the browser. Select a
+   capture and choose **Place** to preview it, then right-click or press
+   `Enter` to confirm. Choose **Blueprint** to pin a guide instead.
 
 ### Editing the box
 
@@ -79,8 +142,8 @@ the build height.
 
 With the client mod installed you can also edit the box directly. Hold the
 face-edit key (left Alt by default; rebindable under Controls) and a small panel
-shows the size, the coordinates, the gestures and the last step. The box behaves
-like an object:
+shows the size, coordinates, gestures and the last step. The box behaves like
+an object:
 
 - drag it with the left mouse button: it slides on the ground plane under the
   cursor and keeps its height;
@@ -88,70 +151,96 @@ like an object:
 - the arrow keys nudge it one block, `Page Up` / `Page Down` move it vertically;
 - `Shift` gives five-block steps.
 
-Resizing needs a face: scroll over it to push that side in or out, or `Shift`+
-drag the face for a freehand resize. The face under the crosshair is highlighted,
-through terrain if necessary.
+Resizing needs a face: scroll over it to push that side in or out, or
+`Shift`+drag the face for a freehand resize. The face under the crosshair is
+highlighted, through terrain if necessary. When you look at a face almost
+straight on, the face is pushed or pulled by moving the mouse up and down while
+dragging. Every step is sent to the server, which clamps it to the build
+height, so the selection cannot end up invalid or outside the world.
 
-When you look at a face almost straight on, the crosshair cannot express depth,
-so the face is pushed or pulled by moving the mouse up and down while dragging.
-Every step is sent to the server, which clamps it to the build height, so the
-selection cannot end up invalid or outside the world.
-
-The selection is dropped after a successful save, so the box does not stay on
-screen. Set `capture.clearAfterSave` to `false` to keep it for saving the same
-area under several names.
+The selection is dropped after a successful save. Set `capture.clearAfterSave`
+to `false` to keep it for saving the same area under several names.
 
 ### In-game browser
 
-Press `C` or run `/capture gui`. The screen lists every capture from the world
-datapack and the shared library with its dimensions and file size, has a search
-box, and marks world-only, library-only and mirrored entries with a coloured dot.
-Switch between isometric thumbnails and a compact list. Choose **Palette** to
-swap compatible materials before placing or building by hand. Changing oak
-stairs to spruce keeps their orientation and leaves the original file intact.
+Press `C` or run `/capture gui`. Browse captures from the world datapack and
+the shared library as isometric thumbnails or compact list rows. Both views
+have search. Only visible cards request thumbnails, drawn on the server's
+catalog worker. Select a build to preview or place it, or to open **Palette**
+and swap compatible materials before placing or following a blueprint.
 
-**Place** does not drop the build immediately: the structure is shown as
-translucent block models inside a green footprint box at the target spot (red
-when it does not fit the build height), and only the nearest surface is drawn,
-so you can still see the world behind it. Structures over 150,000 blocks fall
-back to the box alone. A plain scroll moves it five blocks, `Alt`+scroll turns it
-a quarter turn, `V`+scroll changes the height and the arrow keys move it a
-block. Right-click (or Enter) places it; middle-click or Escape cancels. Nothing
-is written until you confirm, and the server re-checks the id, distance and
-build height.
+Choose **Palette**, pick a source such as Spruce Planks, search for a
+replacement such as Birch Planks, and click **Apply**. **All wood** includes
+matching vanilla wood pieces present in the capture while preserving stairs
+shape, facing and half. Right-click a source to clear its change. Up to 64
+swaps apply together to the current selection. Blocks must have matching state
+properties; air and containers are excluded. The original `.nbt` is untouched.
 
-Choose **Skip air** to leave existing terrain in the gaps. **Undo placement**
-restores your last placement, including block inventories, provided nobody has
-changed the affected blocks since. This works in the same dimension until logout.
+**Import .nbt** opens the system file dialog; you can also drop one or more
+`.nbt` files onto the game window. The file is uploaded in chunks, validated on
+the server as a structure, and written to both the world datapack and the
+shared library under a free id (`castle.nbt` becomes `buildcapture:castle`, or
+`buildcapture:castle_2` if taken). Files saved by a newer Minecraft are
+accepted with a `DataVersion` warning. Only operators can import.
 
-**Import .nbt** opens the system file dialog. You can also drop one or more
-`.nbt` files onto the game window. The client uploads the file to the server in
-chunks (the serverbound packet limit is 32 KiB), the server validates it as a
-structure and writes it to both the world datapack and the shared library under
-a free id: `castle.nbt` becomes `buildcapture:castle`, or `buildcapture:castle_2`
-if that name is taken. Files saved by a newer Minecraft are accepted with a
-DataVersion warning. Only operators can import.
+**Delete** removes the entry from both places, keeping a backup, and asks for
+a second click first. **Undo file** reverts your last save, import, delete or
+version restore. **Open library folder** opens `buildcapture_structures` in the
+file manager; this is only meaningful when the server runs on your machine.
 
-**Delete** removes the entry from both places, keeping a backup, and asks for a
-second click first. **Undo file** reverts your last file operation — a save goes back to
-the version it replaced, an import is removed, a delete is restored — and is
-disabled when there is nothing to revert. **Open library folder** opens
-`buildcapture_structures` in the file manager — only meaningful when the server
-runs on your own machine.
+### Live blueprints
+
+Choose **Blueprint**, position and rotate the ghost, then right-click or press
+`Enter` to pin it. Pinning is client-side: it never places blocks or consumes
+items. Press `B` or **My blueprint** in the browser for the layer map, packing
+list and layer controls.
+
+- **Cyan** outlines mark missing blocks, **red** marks a different block and
+  **amber** marks a placement mismatch such as a sideways log, wrong stair
+  direction or slab half. The white outline and HUD coordinates point to the
+  nearest unfinished position. Correct blocks disappear from the guide.
+- Auto mode follows the lowest unfinished layer in loaded chunks and returns to
+  a lower layer if a finished block breaks. `Page Up` / `Page Down` select
+  layers manually; `Home` resumes auto mode.
+- The pinned design reopens when you return to that dimension, including after
+  a restart. Position, rotation, material choices and manual/automatic layer
+  selection are saved locally; progress is checked against the world again.
+  Replacing a library file does not change a build in progress.
+- One guide is kept per player and dimension, under `buildcapture_blueprints/`
+  in the singleplayer save or, for multiplayer, in the client game directory
+  keyed by server address. **Remove blueprint** deletes the local guide.
+- The guide compares non-air block types and placement properties, ignoring
+  container contents, entities and dynamic states such as redstone power.
+  Unknown chunks never count as complete. A blueprint requires a full block
+  preview and the same operator access as the browser.
 
 ### Library, backups and undo
 
-Every capture is written twice: into the world datapack, and into a shared
-library in the game directory (`buildcapture_structures/` by default, config
-`capture.libraryDir`). The library is a valid datapack too and is visible from
-every world, which makes it a practical place to keep a personal kit of parts.
-`/capture list` marks library-only entries with `*`, and `/capture place` falls
-back to the library when the world copy does not exist.
+Every capture is mirrored into a library outside the world
+(`buildcapture_structures/` in the game directory by default). The library is
+laid out like a datapack, is shared by every world, and can be copied into
+`datapacks` or a mod jar as-is. `/capture list` marks library-only entries with
+`*`, and `/capture place` falls back to the library when the world copy is
+missing. Set `capture.libraryDir` to an absolute path to move the library, or to
+an empty string to disable it.
 
-Open **History** to restore a timestamped version. Up to 20 previous versions
-per source are kept under `world/buildcapture_backups/`. Use `/capture history
-castle/tower` to recover a deleted capture. `/capture undo` checks both current
-copies and their backups before reverting your last file operation.
+Before a capture overwrites an existing structure, the old file is copied to
+`<world>/buildcapture_backups/<world|library>/<namespace>/<path>/`; the newest
+20 backups per structure and source are kept. `/capture history castle/tower`
+lists version tokens starting with `w` (world) or `l` (library). Choose one even
+if the capture has since been deleted. Version timestamps use the server clock.
+
+`/capture undo` checks both files and their backups before changing anything.
+It stops if a copy has changed, a required backup is gone or the undo record
+predates 1.1.9. Use **History** to deliberately select an older version.
+
+`/capture unplace` is separate from file undo: it remembers one placement per
+connected player until logout or server shutdown. Return to the same dimension
+to undo it. It restores replaced blocks and block inventories, including the
+whole grid from a single paste. If a replaced block or its inventory has since
+changed, the undo stops before touching the terrain. Loaded entities spawned by
+the placement are removed. Physics outside the template, such as flowing water,
+is not rolled back.
 
 ### Commands
 
@@ -160,100 +249,150 @@ copies and their backups before reverting your last file operation.
 | Command | Description |
 | --- | --- |
 | `/capture pos1` / `pos2` | Set a corner to the targeted block (up to 16 blocks away). |
-| `/capture expand <dir> [n]` | Grow the box on one side. |
-| `/capture shrink <dir> [n]` | Shrink it from one side. |
-| `/capture move <dir> [n]` | Move the whole box without changing its size. |
+| `/capture expand <direction> [blocks]` | Grow the box on one side (default 1). |
+| `/capture shrink <direction> [blocks]` | Shrink it from one side. |
+| `/capture move <direction> [blocks]` | Move the whole box without changing its size. |
 | `/capture save <name>` | Save the box as a datapack structure. |
-| `/capture place <name> [90\|180\|270] [noair]` | Place a structure. Add `noair` to skip air. |
-| `/capture unplace` | Undo your last placement. |
-| `/capture history <name>` | List available backups. Click a version to fill in a restore command. |
-| `/capture restore <name> <version>` | Restore a backup to the world and configured library. |
-| `/capture info <name>` | Show a structure's size, file size and the copies in the world and the library. |
+| `/capture place <name> [90\|180\|270] [mirrorx\|mirrorz] [noair\|aironly] [replacecontainers] [noundo] [direction=count] [direction=count]` | Place a capture or grid in front of you. Mirror before rotation. Press Tab for options. |
+| `/capture unplace` | Undo your last placement in this session, in its original dimension. |
+| `/capture history <name>` | List up to 20 world and 20 library backups, newest first in each group. Click to fill in a restore command. |
+| `/capture restore <name> <version>` | Restore a version from history to the world and configured library. Works for deleted structures too. |
+| `/capture info <name>` | Show the size, the file size and where the copies of a structure live. |
 | `/capture gui` | Open the structure browser (same as the `C` key). |
-| `/capture list` | List captures from the world and the library. |
+| `/capture list` | List captures from the world and the shared library. |
 | `/capture undo` | Revert your last save, import, delete or version restore. |
 | `/capture status` | Show both corners, the box size and the library folder. |
 | `/capture clear` | Drop the selection. |
 | `/capture reload` | Rescan and enable the capture datapack. |
 
+**Tiling examples.** Counts include the first copy. Use `direction=count` on
+one or two different world axes, in any order. Each count starts at 2. Omit an
+axis for a single copy along it.
+
+```text
+/capture place garden_wall east=4 noair
+/capture place garden_wall west=4 up=2 mirrorx noair
+/capture place courtyard_tile 90 west=3 south=2 aironly
+```
+
 ### Keys
 
 Everything is rebindable under Controls, category "Build Capture". The corner
-and save keys run the same server code as the commands, so the chat window is
-not needed for the normal flow.
+and save keys run the same server code as the commands.
 
 | Key | Action |
 | --- | --- |
 | `[` / `]` | Set corner 1 / 2 at the targeted block. |
-| `Enter` | Save the selection; the name dialog is pre-filled with a timestamp. Places the preview while one is active. |
+| `Enter` | Save the selection; while a preview is active, place it (or pin a blueprint). |
 | `C` | Open the structure browser. |
-| `B` / `Home` | Open the blueprint checklist / resume automatic layers. |
+| `G` | Snap the preview to any block face up to 64 blocks away. |
+| `H` | After snapping, cycle the center and distinct corners of the contact face. |
+| `J` | Cycle **Include air**, **Skip air** and **Air only** during a paste preview. |
+| `U` | Switch the paste movement keys between resizing the grid and moving it. |
+| `Y` | Step by one full preview footprint in the look direction, including up or down. |
+| `K` | Toggle repeat in the current look direction. Each paste still needs confirmation. |
+| `M` | Cycle the placement or blueprint preview through X mirror, Z mirror and off. |
+| `B` | Open materials and layer controls for a pinned blueprint. |
+| `Home` | Return the preview to one copy in front of you and clear snap, grid and repeat. On a pinned blueprint, resume automatic layers. |
 | `Left Alt` (hold) | Edit the selection: move with the wheel, resize by dragging a face. Turns the placement preview with the wheel. |
 | `R` | Turn the placement preview. |
-| Arrows / `Page Up` / `Page Down` | Move the preview one block. |
+| Arrows / `Page Up` / `Page Down` | Move the preview one block; in grid edit mode, resize the grid. |
 | `V` (hold) + wheel | Change the preview's height. |
 
-Every one of these can be rebound, including key combinations (for example
-`Ctrl+R`): Forge records the modifier held when the new key is pressed. The
-scroll wheel itself cannot be bound by Minecraft, so the preview uses the edit
-key and the height key to decide what a scroll means; a plain scroll moves the
-build five blocks.
+The scroll wheel itself cannot be bound by Minecraft, so the preview uses the
+edit key and the height key to decide what a scroll means; a plain scroll moves
+the build five blocks. `Shift` gives five-block preview steps where applicable.
 
 ### Configuration
 
+`config/buildcapture-common.toml`:
+
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `capture.libraryDir` | `buildcapture_structures` | Shared library folder; empty string disables it. |
+| `capture.libraryDir` | `buildcapture_structures` | Shared library folder; an empty string disables it. |
 | `capture.clearAfterSave` | `true` | Drop the selection after a successful save. |
 | `capture.importMaxMb` | 16 | Largest `.nbt` file the browser accepts (1–64 MB). |
-| `capture.previewMaxBlocks` | `150000` | Largest preview drawn block by block (1000–150000). |
-| `capture.undoMaxBlocks` | `150000` | Changed blocks remembered per player for placement undo. |
-| `capture.previewTranslucent` | `true` | Draw the preview as translucent block models; off is solid. |
+| `capture.previewMaxBlocks` | 150000 | Largest build drawn block by block in the preview (1000–150000); bigger builds show only the box. |
+| `capture.undoMaxBlocks` | 150000 | Changed blocks remembered per player (1–1000000). Larger placements require `Shift` + right-click or `noundo`. |
+| `capture.previewTranslucent` | `true` | Draw the ghost as translucent models; `false` makes it solid. |
+
+There is no per-side cap on the selection: the box is limited only by the build
+height.
 
 ### Multiplayer and permissions
 
-The selection lives on the server, per player, and survives relogging. The
-commands work with only the server mod installed; the client mod adds the
-outline, the face highlight, mouse editing, the browser and the placement
-preview. The ghost block list is sent by the server when the preview starts, so
-it also works on multiplayer servers. Imports are uploaded to the server and
-checked there, so they work on multiplayer servers — the client never writes
-files directly. Players without the mod can join a server that has it and play
-normally — they just do not see the box or the browser.
+Commands and the structure browser require operator permission level 2. The
+server sends the blocks for a preview when you select a build and checks
+permissions again before placement. The selection lives on the server, per
+player, and survives relogging.
+
+The commands work with only the server mod installed; the client mod adds the
+outline, face highlight, mouse editing, browser, previews, palettes and live
+blueprints. The ghost block list is sent by the server, so previews work on
+multiplayer servers. Imports are uploaded and checked on the server, so the
+client never writes files directly. Players without the mod can join a server
+that has it and play normally; they just do not see the visual tools and get
+plain English command feedback.
 
 ### Compatibility and limits
 
-- Minecraft 1.16.5, Forge 36.2.42+.
+- Minecraft 1.16.5, Forge 36.2.42+ (1.16.x), Java 8.
+- 1.4.0-alpha.5 is an alpha pre-release. Back up worlds and structure files
+  before trying pre-release builds. Stable 1.3.0 remains available for players
+  who do not want alpha features.
+- Network protocol **12**: update the server and all clients running Build
+  Capture together. Players without the client mod can still join.
 - A 1.20.1 version is not available yet.
 - The box is limited only by the build height; there is no per-side cap.
-- Imported files are capped by `capture.importMaxMb`; there is no per-side cap.
-  The preview only ghosts structures up to 1024 blocks per axis or 150000
-  blocks; larger ones still place, with just the footprint box shown.
+- Imported files are capped by `capture.importMaxMb`. A full block preview is
+  limited to structures within 1024 blocks per axis, 1536 palette entries and
+  `capture.previewMaxBlocks` blocks; larger captures still place with only the
+  footprint box shown.
 - A capture containing a structure block is refused, to avoid recursive
   structure placement.
-- Network protocol 9: update both sides if the client also runs Build Capture.
-  File undo records from 1.1.8 or earlier cannot be verified; use History instead.
+- Grids are limited to two axes, 64 copies and 262144 cells including template
+  air. All tile origins must be within 256 blocks of the player and every copy
+  must fit inside the build height.
+- Placement previews inspect loaded chunks only. Unchecked chunks are reported
+  as incomplete counts rather than assumed empty. Undo restores direct block
+  edits and block inventories; it does not simulate later physics or mob AI.
+- File undo records from 1.1.8 or earlier cannot be verified; use History
+  instead.
 
 ### License
 
-MIT. Minecraft is not affiliated with and does not endorse this
-mod.
+MIT. Minecraft is not affiliated with and does not endorse this mod.
 
 ---
 
 ## Screenshots
 
-The gallery follows one build from selection to completion: a watermill and bridge in a river valley. All 12 images are 1920×1080 JPEGs in `gallery/Riverbend/Media/`, with a contact sheet at `gallery/Riverbend/Preview.jpg` and captions in `gallery/Riverbend/Captions.txt`.
+All files are 1920×1080 JPEGs or PNGs. Recommended CurseForge gallery order for
+1.4.0-alpha.5 puts the new tools first; the 12-image Riverbend story remains a
+complete walkthrough from selection to finished build.
 
-1. `01-select-a-build.jpg` — a watermill selected with a translucent blue capture box.
-2. `02-resize-the-box.jpg` — Left Alt held, resizing the box; the corner panel shows dimensions, coordinates and the last edit.
-3. `03-save-a-structure.jpg` — naming the selection `watermill` in the save dialog.
-4. `04-structure-library.jpg` — the in-game browser listing saved structures, with the watermill selected and Skip air enabled.
-5. `05-version-history.jpg` — History listing five World backups for the watermill.
-6. `06-preview-a-bridge.jpg` — translucent bridge preview with a green outline, lined up across the river.
-7. `07-place-the-bridge.jpg` — the same view after confirming placement.
-8. `08-pin-a-blueprint.jpg` — the full watermill blueprint positioned before pinning.
-9. `09-live-blueprint.jpg` — live blueprint at 36% with missing blocks in cyan, a wrong block in red and a sideways log in amber.
-10. `10-materials-and-map.jpg` — block checklist comparing carried and needed blocks, beside a north-up map of the current layer.
-11. `11-automatic-layers.jpg` — the guide at 71%, showing the next roof layer automatically.
-12. `12-blueprint-complete.jpg` — the completed watermill at sunset: 767/767 blocks matched and the guide cleared.
+1. `screenshots/18-blueprint-supplies.jpg` — blueprint supplies for the whole watermill: inventory, needed items, shortages and stack packing.
+2. `screenshots/19-layer-supplies.jpg` — materials for layer 6 only, with the matching floor map and inventory shortages.
+3. `screenshots/16-repeat-wall.jpg` — repeat preview placing the next garden wall sections, with 16 blocks to add.
+4. `screenshots/17-tiled-courtyard.jpg` — six copies of a patterned floor tile in one three-by-two grid, with 54 blocks to add.
+5. `screenshots/14-paste-impact.jpg` — red replacement outlines and purple protected storage under a bridge preview.
+6. `screenshots/15-air-only.jpg` — the same bridge in Air only mode with zero replacements and four skipped cells.
+7. `screenshots/12-snap-bridge.jpg` — stone bridge preview snapped to the riverbank with an amber corner anchor.
+8. `screenshots/13-mirrored-blueprint.jpg` — watermill blueprint mirrored along X and aligned to its base before pinning.
+9. `screenshots/10-library-grid.png` — library thumbnail grid with the watermill selected.
+10. `screenshots/11-material-palette.png` — palette swapping spruce pieces for birch without editing the saved file.
+11. `gallery/Riverbend/Media/01-select-a-build.jpg` — watermill selected with a translucent blue capture box.
+12. `gallery/Riverbend/Media/02-resize-the-box.jpg` — resizing the selection with Left Alt held.
+13. `gallery/Riverbend/Media/03-save-a-structure.jpg` — the Save selection dialog naming the watermill.
+14. `gallery/Riverbend/Media/04-structure-library.jpg` — browser listing the saved watermill and library.
+15. `gallery/Riverbend/Media/05-version-history.jpg` — History screen with World backups for the watermill.
+16. `gallery/Riverbend/Media/06-preview-a-bridge.jpg` — translucent bridge preview lined up across the river.
+17. `gallery/Riverbend/Media/07-place-the-bridge.jpg` — the bridge placed in the same view.
+18. `gallery/Riverbend/Media/08-pin-a-blueprint.jpg` — the watermill blueprint positioned before pinning.
+19. `gallery/Riverbend/Media/09-live-blueprint.jpg` — live guide showing missing blocks, a wrong block and a sideways log.
+20. `gallery/Riverbend/Media/11-automatic-layers.jpg` — the guide following the next roof layer automatically.
+21. `gallery/Riverbend/Media/12-blueprint-complete.jpg` — completed watermill at sunset with the guide cleared.
+
+The older `gallery/Riverbend/Media/10-materials-and-map.jpg` shows the 1.2
+checklist. Prefer screenshots 18 and 19 for the current supplies screen when
+updating the store gallery. Contact sheet: `gallery/Riverbend/Preview.jpg`.
