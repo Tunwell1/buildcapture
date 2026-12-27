@@ -1,11 +1,11 @@
 package com.tunwell.buildcapture.client;
 
 import com.tunwell.buildcapture.BuildCapture;
+import com.tunwell.buildcapture.capture.BlueprintMaterials;
 import com.tunwell.buildcapture.core.LayerProgress;
 import com.tunwell.buildcapture.core.LayerProgress.State;
 import com.tunwell.buildcapture.core.PreviewPacking;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
-import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.world.ClientWorld;
@@ -22,9 +22,7 @@ import net.minecraftforge.fml.common.Mod;
 import javax.annotation.Nullable;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /** A pinned ghost observes the client world. It never sends a placement request. */
 @Mod.EventBusSubscriber(modid = BuildCapture.MOD_ID, value = Dist.CLIENT)
@@ -40,7 +38,7 @@ public final class LiveBlueprint {
     final BlockPos origin;
     final LayerProgress progress;
     final List<Integer> visible = new ArrayList<>();
-    final Map<Block, Integer> remaining = new HashMap<>();
+    final BlueprintMaterials materials;
     private final Int2IntOpenHashMap byPosition = new Int2IntOpenHashMap();
     @Nullable GhostStructure slice;
     int layer = -1;
@@ -64,6 +62,7 @@ public final class LiveBlueprint {
             byPosition.put(source.position(i), i);
         }
         progress = new LayerProgress(source.sizeY(), ys);
+        materials = new BlueprintMaterials(source.sizeY(), source.positions(), source::state, byPosition::get);
     }
 
     @Nullable
@@ -143,16 +142,11 @@ public final class LiveBlueprint {
         for (; cursor < end; cursor++) {
             BlockPos pos = position(cursor);
             BlockState expected = source.state(cursor);
-            State state = level.hasChunkAt(pos) ? compare(expected, level.getBlockState(pos)) : State.UNKNOWN;
-            State previous = progress.state(cursor);
+            BlockState actual = level.hasChunkAt(pos) ? level.getBlockState(pos) : null;
+            State state = actual == null ? State.UNKNOWN : compare(expected, actual);
+            materials.observe(cursor, actual);
             if (!progress.update(cursor, state)) {
                 continue;
-            }
-            if (previous == State.MISSING || previous == State.WRONG) {
-                remaining.compute(expected.getBlock(), (key, n) -> n == 1 ? null : n - 1);
-            }
-            if (state == State.MISSING || state == State.WRONG) {
-                remaining.merge(expected.getBlock(), 1, Integer::sum);
             }
             dirty |= PreviewPacking.y(source.position(cursor)) == layer;
         }
@@ -189,6 +183,7 @@ public final class LiveBlueprint {
             switch (property.getName()) {
                 case "axis": case "facing": case "rotation": case "half":
                 case "type": case "part": case "face": case "hinge":
+                case "layers": case "pickles": case "eggs":
                     if (!expected.getValue(property).equals(actual.getValue(property))) {
                         return property;
                     }

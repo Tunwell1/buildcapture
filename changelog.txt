@@ -1,6 +1,18 @@
 Build Capture changelog
 =======================
 
+1.4.0-alpha.5
+-------------
+
+- Press B on a pinned blueprint to compare inventory, required items and
+  shortages for all layers or just the current layer. Switch between remaining
+  work and the full design, or filter to items you still need to bring.
+- Show stack breakdowns and packing slots using each item's own stack limit.
+  Unchecked positions and blocks without a direct item are flagged separately.
+- Group variants by item, count paired blocks once, split potted plants and
+  account for partial slabs, snow layers, sea pickles and turtle eggs.
+- Network protocol 12, shared with alpha.4.
+
 1.4.0-alpha.4
 -------------
 

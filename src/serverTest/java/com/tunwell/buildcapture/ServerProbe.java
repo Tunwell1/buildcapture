@@ -3,6 +3,9 @@ package com.tunwell.buildcapture;
 import com.mojang.authlib.GameProfile;
 import com.tunwell.buildcapture.capture.*;
 import com.tunwell.buildcapture.config.BuildCaptureConfig;
+import com.tunwell.buildcapture.core.MaterialCounts;
+import com.tunwell.buildcapture.core.PackingList;
+import com.tunwell.buildcapture.core.PreviewPacking;
 import com.tunwell.buildcapture.core.TileGrid;
 import com.tunwell.buildcapture.template.TemplateExport;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -10,7 +13,11 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.StairsBlock;
+import net.minecraft.state.properties.BedPart;
+import net.minecraft.state.properties.BlockStateProperties;
+import net.minecraft.state.properties.DoubleBlockHalf;
 import net.minecraft.state.properties.Half;
+import net.minecraft.state.properties.SlabType;
 import net.minecraft.entity.item.ArmorStandEntity;
 import net.minecraft.entity.item.ItemEntity;
 import net.minecraft.item.ItemStack;
@@ -18,6 +25,7 @@ import net.minecraft.item.Items;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.ChestTileEntity;
 import net.minecraft.util.Direction;
+import net.minecraft.util.IItemProvider;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
@@ -226,6 +234,7 @@ public final class ServerProbe {
         mirrors();
         safePlacement();
         tiledPlacement();
+        materials();
         try (java.util.stream.Stream<Path> files = Files.walk(Paths.get("."))) {
             check(files.noneMatch(p -> p.getFileName().toString().matches("(restore|undo)-.*\\.tmp")),
                     "transaction temp files cleaned");
@@ -482,6 +491,77 @@ public final class ServerProbe {
         check(StructureActions.place(alice, id, mirror, rotated) == StructureActions.PlaceStatus.SURVEYED
                 && !rotated.replacements.contains(target.south(3)) && !rotated.replacements.contains(target.south(2))
                 && rotated.added + rotated.replaced == 2, "mirrored survey compares final palette after rotation");
+    }
+
+    private void materials() {
+        BlockState door = Blocks.SPRUCE_DOOR.defaultBlockState();
+        BlockState bed = Blocks.RED_BED.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST);
+        BlockState single = Blocks.SPRUCE_SLAB.defaultBlockState();
+        BlockState snow = Blocks.SNOW.defaultBlockState();
+        BlockState plant = Blocks.ROSE_BUSH.defaultBlockState();
+        BlockState[] states = {
+                door.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER),
+                door.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER),
+                bed.setValue(BlockStateProperties.BED_PART, BedPart.FOOT),
+                bed.setValue(BlockStateProperties.BED_PART, BedPart.HEAD),
+                single.setValue(BlockStateProperties.SLAB_TYPE, SlabType.DOUBLE),
+                snow.setValue(BlockStateProperties.LAYERS, 6),
+                Blocks.OAK_SIGN.defaultBlockState(), Blocks.OAK_WALL_SIGN.defaultBlockState(),
+                Blocks.POTTED_POPPY.defaultBlockState(), Blocks.WATER.defaultBlockState(),
+                Blocks.SEA_PICKLE.defaultBlockState().setValue(BlockStateProperties.PICKLES, 3),
+                Blocks.TURTLE_EGG.defaultBlockState().setValue(BlockStateProperties.EGGS, 4),
+                plant.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER),
+                plant.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER),
+                bed.setValue(BlockStateProperties.BED_PART, BedPart.HEAD)
+        };
+        int[] pos = new int[states.length];
+        for (int i = 0; i < pos.length; i++) pos[i] = PreviewPacking.pack(i, 0, 0);
+        pos[1] = PreviewPacking.pack(0, 1, 0);
+        pos[2] = PreviewPacking.pack(4, 1, 0);
+        pos[3] = PreviewPacking.pack(3, 1, 0);
+        pos[13] = PreviewPacking.pack(12, 1, 0);
+        pos[14] = PreviewPacking.pack(1023, 1, 0);
+        Map<Integer, Integer> index = new HashMap<>();
+        for (int i = 0; i < pos.length; i++) index.put(pos[i], i);
+        BlueprintMaterials plan = new BlueprintMaterials(2, pos, i -> states[i], p -> index.getOrDefault(p, -1));
+        Map<IItemProvider, Integer> all = plan.counts.quantities(MaterialCounts.ALL, true);
+        Map<IItemProvider, Integer> remaining = plan.counts.quantities(MaterialCounts.ALL, false);
+        check(remaining.isEmpty() && all.get(Items.SPRUCE_SLAB) == 2 && all.get(Items.SNOW) == 6
+                && all.get(Items.TURTLE_EGG) == 4 && all.get(Items.SEA_PICKLE) == 3,
+                "design counts multi-item cells before any chunk is checked");
+        check(all.get(Items.SPRUCE_DOOR) == 1 && all.get(Items.ROSE_BUSH) == 1 && all.get(Items.RED_BED) == 2
+                && plan.counts.quantities(1, true).equals(Collections.singletonMap(Items.RED_BED, 2)),
+                "paired doors, tall plants and west-facing beds count once; isolated head still counted");
+        check(all.get(Items.OAK_SIGN) == 2 && all.get(Items.POPPY) == 1 && all.get(Items.FLOWER_POT) == 1
+                && all.get(Blocks.WATER) == 1 && !all.containsKey(Items.AIR),
+                "combine sign variants, split potted plants and name non-item blocks");
+        for (int i = 0; i < pos.length; i++) plan.observe(i, Blocks.AIR.defaultBlockState());
+        check(remaining.equals(all), "empty destination requires full material list");
+        plan.observe(4, single);
+        plan.observe(5, snow.setValue(BlockStateProperties.LAYERS, 3));
+        plan.observe(8, Blocks.FLOWER_POT.defaultBlockState());
+        check(remaining.get(Items.SPRUCE_SLAB) == 1 && remaining.get(Items.SNOW) == 3
+                && remaining.get(Items.POPPY) == 1 && !remaining.containsKey(Items.FLOWER_POT),
+                "subtract existing half slab, snow layers and empty pot");
+        plan.observe(5, snow.setValue(BlockStateProperties.LAYERS, 5));
+        plan.observe(0, door.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH));
+        plan.observe(8, Blocks.POTTED_POPPY.defaultBlockState());
+        check(remaining.get(Items.SNOW) == 1 && !remaining.containsKey(Items.SPRUCE_DOOR)
+                && !remaining.containsKey(Items.POPPY), "partial progress updates even while adjustment state persists");
+        plan.observe(6, null);
+        plan.observe(7, Blocks.OAK_WALL_SIGN.defaultBlockState());
+        check(!remaining.containsKey(Items.OAK_SIGN) && all.get(Items.OAK_SIGN) == 2,
+                "unloading removes only the observed demand, not the design");
+        PackingList<IItemProvider> list = new PackingList<>(all, Collections.singletonMap(Items.OAK_SIGN, 1),
+                key -> key.asItem() == Items.AIR ? 0 : new ItemStack(key).getMaxStackSize(),
+                Comparator.comparing(Object::toString), false);
+        check(list.unmapped == 1 && list.rows.stream().anyMatch(row -> row.material == Items.RED_BED && row.capacity == 1)
+                && list.rows.stream().anyMatch(row -> row.material == Items.OAK_SIGN && row.capacity == 16 && row.bring == 1)
+                && list.rows.stream().anyMatch(row -> row.material == Items.SPRUCE_SLAB && row.capacity == 64),
+                "real Minecraft item capacities and combined sign inventory");
+        for (int i = 0; i < pos.length; i++) plan.observe(i, states[i]);
+        check(remaining.isEmpty() && !all.isEmpty() && plan.counts.quantities(0, false).isEmpty()
+                && plan.counts.quantities(1, false).isEmpty(), "finished plan clears outstanding totals on both layers");
     }
 
     private void tiledPlacement() throws Exception {

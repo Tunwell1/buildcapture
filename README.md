@@ -1,4 +1,4 @@
-# Build Capture 1.4.0-alpha.4
+# Build Capture 1.4.0-alpha.5
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5-62B47A?style=flat-square)
 ![Forge](https://img.shields.io/badge/Forge-36.2.42%2B-orange?style=flat-square)
@@ -11,7 +11,21 @@ Save a Minecraft build as a vanilla `.nbt` structure, take it to another world a
 
 **[Quick start](#quick-start) · [Library and palette](#in-game-browser) · [Live blueprints](#live-blueprints) · [Commands](#commands) · [Build from source](#building-from-source)**
 
-## In development: rows, walls and floors
+## In development: blueprint supplies
+
+Pin a **Blueprint** and press `B` to plan your next trip. If the roof needs 95 stairs and you're carrying 24, **Bring** shows 71 and **Pack as** shows `1×64 + 7`. That takes two slots. Each material uses its own stack limit, including signs (16) and beds (1).
+
+- Click **All layers** to pack for just the displayed layer. The list follows **Layer +**, **Layer -** and automatic layer changes.
+- Click **Remaining** to see **Full design** quantities from scratch, even when parts of the build are out of view.
+- Click **All materials** to see **Shortages only**. Hover an icon or material name for the exact counts and stack breakdown.
+
+<p align="center">
+  <img src="screenshots/18-blueprint-supplies.jpg" width="49%" alt="Watermill supplies with 24 dark oak stairs in the inventory and 71 more to bring as one stack of 64 plus 7">
+  <img src="screenshots/19-layer-supplies.jpg" width="49%" alt="Materials for layer six of the watermill, with the matching floor map and inventory shortages">
+</p>
+<p align="center"><em>The watermill needs 349 more items from storage. For layer six alone, bring 23 items in five slots.</em></p>
+
+### Rows, walls and floors
 
 Build a fence from a short section, or cover a courtyard with one patterned tile. Select **Place** and position the first copy. The amber outline marks that copy when you add more.
 
@@ -90,10 +104,10 @@ You can also run `/capture place house/wing 90 mirrorx noair`. This mirrors the 
 
 1. Install Forge 1.16.5.
 2. [Build this development version from source](#building-from-source). For published builds, see [GitHub Releases](https://github.com/Tunwell1/buildcapture/releases) or [CurseForge](https://www.curseforge.com/minecraft/mc-mods/build-capture/files).
-3. Put `buildcapture-1.4.0-alpha.4+mc1.16.5+forge.jar` in the `mods` folder of your singleplayer installation or server. Install it on multiplayer clients too for the visual tools.
+3. Put `buildcapture-1.4.0-alpha.5+mc1.16.5+forge.jar` in the `mods` folder of your singleplayer installation or server. Install it on multiplayer clients too for the visual tools.
 4. Start the game. `/capture` needs operator (permission level 2).
 
-**Upgrading from an earlier build?** This alpha uses network protocol **12**. Update the server and all clients running Build Capture together. Players without the client mod can still join.
+**Upgrading?** This alpha uses network protocol **12**, shared with alpha.4. When upgrading from older protocols, update the server and all clients running Build Capture together. Players without the client mod can still join.
 
 ## Quick start
 
@@ -155,7 +169,7 @@ Everything can be rebound under **Controls → "Build Capture"**.
 | `Y` | Step by one full preview footprint in the direction you look, including up or down. |
 | `K` | Toggle repeat in the current look direction. Each paste still needs confirmation. |
 | `M` | Cycle the placement or blueprint preview through X mirror, Z mirror and off. |
-| `B` | Open materials and layer controls for a pinned blueprint. |
+| `B` | Compare [blueprint supplies](#in-development-blueprint-supplies) with your inventory and choose a layer. |
 | `Home` | Return to one copy in front of you and clear snap, grid and repeat. After pinning a guide, resume automatic layers. |
 | `Left Alt` (hold) | Edit the selection — see [Editing the box](#editing-the-box). |
 
@@ -193,10 +207,18 @@ Press `C`, select a capture and click **Blueprint**. Move and rotate the ghost l
 
 - Cyan outlines show missing blocks on the current horizontal layer. Red marks a different block; amber marks a placement mismatch such as the direction of stairs, slab half or log axis. The white outline points to the nearest unfinished position and the HUD gives its block and coordinates.
 - Correct blocks disappear from the guide. Auto mode follows the lowest unfinished layer in loaded chunks and returns to a lower layer if you break a finished block. `Page Up` / `Page Down` select layers manually. `Home` resumes auto mode. These keys are rebindable.
-- `B` (or **My blueprint** in the browser) shows a north-up map of the current layer and a running list of blocks to place across all loaded layers alongside your inventory. Counts are block positions, not crafting costs.
+- `B` (or **My blueprint** in the browser) shows a north-up layer map and a live packing list. The map and progress bar count block positions. The list counts items to place, not crafting ingredients.
 - The pinned design reopens when you return to that dimension, including after a restart. Its position, rotation, material choices and manual/automatic layer selection are saved locally; progress is checked against the world again. Replacing a library file won't change a build in progress. **Remove blueprint** deletes the local guide.
 - One guide is kept per player and dimension, under `buildcapture_blueprints/` in the singleplayer save or, for multiplayer, in the client game directory keyed by server address.
 - The guide compares non-air block types and placement properties, ignoring container contents, entities and dynamic states such as redstone power. Unknown chunks do not count as complete. A blueprint requires a full block preview and the same operator access as the browser.
+
+### Reading the materials list
+
+**Have** is your inventory. **Need** is the amount required for the selected scope. **Bring** subtracts what you carry once per item type. **Slots** counts the stacks needed to carry that shortage, rounded up separately for each item. On narrow screens, hover the item icon or name to see stacks.
+
+**Remaining** counts missing and incorrect blocks in checked chunks and flags unchecked positions. A stair that only needs turning costs no extra stair. **Full design** uses the saved blueprint, including material swaps, regardless of world progress. Neither mode removes items from your inventory.
+
+Paired doors and tall plants count on their lower layer, and beds count at the foot. Double slabs, snow layers, sea pickles and turtle eggs account for units already in the same cell. A potted flower needs a pot and a plant. Variants sharing one item, such as standing and wall signs, share an inventory count. Blocks without a direct item are listed separately as **No item** and excluded from the item and slot totals.
 
 <p align="center">
   <img src="gallery/Riverbend/Media/08-pin-a-blueprint.jpg" width="49%" alt="Pinning the watermill blueprint before building">
