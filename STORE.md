@@ -1,6 +1,8 @@
 # Build Capture - store copy (1.4.0)
 
-Ready-to-paste text for an approved stable publication. This file does not mean the version is already published.
+Ready-to-paste text for stable 1.4.0. The verified JAR is published on
+[GitHub](https://github.com/Tunwell1/buildcapture/releases/tag/v1.4.0);
+CurseForge publication is a separate author action.
 
 ## Metadata
 
@@ -8,9 +10,11 @@ Ready-to-paste text for an approved stable publication. This file does not mean 
 | --- | --- |
 | Name | Build Capture |
 | Version | 1.4.0 (stable) |
+| CurseForge display name | Build Capture 1.4.0 (Minecraft 1.16.5, Forge) |
 | CurseForge release type | Release |
 | Minecraft | 1.16.5 |
 | Loader | Forge 36.2.42 or newer (1.16.x) |
+| Java runtime | Java 8 |
 | License | MIT |
 | Environment | Client and server |
 | CurseForge categories | Server Utility, Utility & QoL |
@@ -20,11 +24,79 @@ Ready-to-paste text for an approved stable publication. This file does not mean 
 
 Short summary (CurseForge "Summary", under 256 characters):
 
-> Save builds as vanilla .nbt structures, preview safe placement with snap, mirror, repeat and grids, or follow live blueprints with per-layer supply lists. Shared library, palette, backups and undo.
+> Save builds as vanilla .nbt structures. Organize your library, swap materials, preview and undo multiple placements, or rebuild by hand with live blueprints and per-layer supply lists.
 
 ---
 
 ## Description
+
+### Save, place or rebuild your Minecraft builds
+
+Build Capture saves a Minecraft build as a normal vanilla `.nbt` structure.
+Take it to another world and either place it at once or rebuild it by hand
+with a live blueprint. No WorldEdit or additional mod dependencies are required.
+
+### Features
+
+- **Capture and reuse builds:** select two corners and save a structure to the
+  world datapack and a shared library outside the world.
+- **Organize your library:** thumbnail browsing, search, favorites, recursive
+  folders, sorting and rename/move without rewriting saved NBT data.
+- **Swap materials:** replace compatible blocks in the palette without changing
+  the original structure file.
+- **Preview before placing:** rotate, mirror and snap builds to block faces;
+  inspect additions, replacements and protected containers. Choose whether to
+  include air, skip air or place only into empty cells.
+- **Repeat and tile:** place repeated sections or grids of up to 64 copies.
+- **Build by hand:** persistent blueprints show live progress, layer controls,
+  materials, inventory shortages and supply lists with stack counts.
+- **Backups and undo:** version history, file-operation undo and multi-step
+  placement undo. By default, retain up to 10 placements sharing a total budget
+  of 150,000 changed blocks per player; a grid counts as one step.
+
+Saved structures can also be loaded with vanilla structure blocks or used in
+datapacks without Build Capture. The mod is needed for its own commands and
+visual tools, not for the vanilla structure format.
+
+### Requirements and multiplayer
+
+**Minecraft 1.16.5, Forge 36.2.42 or newer for that Minecraft version, Java 8.**
+
+For singleplayer, put the JAR in your Forge installation's `mods` folder.
+For multiplayer, install it on the server and on clients that want the browser,
+previews and blueprints. Players without the client mod can still join and use
+authorized commands, but do not get the visual tools.
+
+All `/capture` commands, the browser and blueprints require **operator permission
+level 2**. In singleplayer, enable cheats to use them.
+
+### Quick start
+
+1. Aim at opposite corners and run `/capture pos1` and `/capture pos2`.
+2. Run `/capture save castle/tower`.
+3. Press `C`, select the build and choose **Place** or **Blueprint**.
+4. Position the preview and right-click to place the build or pin the guide.
+
+### Stable 1.4.0 and upgrading
+
+Back up worlds and structure files before updating. Structure, backup and
+pinned-blueprint formats are unchanged. Network protocol **13** is unchanged
+from beta.1 and RC.1; update alpha.5 or earlier servers and all modded clients
+together.
+
+Placement undo is limited to the current session and has no redo. Large pastes
+run synchronously and can pause the server. This file does not support
+Minecraft 1.20.1.
+
+[Full documentation and controls](https://github.com/Tunwell1/buildcapture#readme)
+
+---
+
+## Detailed reference (optional)
+
+The Description above is the recommended project-page text. The sections below
+provide a longer reference and may be added if desired. Publication instructions
+at the end are for the author, not part of the public Description.
 
 ### Organized library and multi-step undo
 
@@ -147,8 +219,9 @@ dependency on WorldEdit.
 
 ### Quick start
 
-1. Install the jar on a Forge 1.16.5 server. Install it on your client too for
-   the selection box, browser, previews, blueprints and other visual tools.
+1. Install the JAR in your Forge 1.16.5 singleplayer installation, or on the
+   server and clients that want the visual tools. Commands, the browser and
+   blueprints require operator permission level 2 (enable cheats in singleplayer).
 2. Aim at a block and run `/capture pos1`. Aim at the opposite corner and run
    `/capture pos2`.
 3. Run `/capture save mybase/tower`. Use lowercase letters, digits, `_`, `-`,
@@ -373,8 +446,9 @@ plain English command feedback.
 - Minecraft 1.16.5, Forge 36.2.42+ (1.16.x), Java 8.
 - 1.4.0 is the stable version of this feature set. Back up worlds and structure
   files before upgrading. Large pastes run synchronously and can pause the server.
-- Network protocol **13**: update the server and all clients running Build
-  Capture together. Players without the client mod can still join.
+- Network protocol **13**, unchanged from beta.1 and RC.1: update alpha.5 or
+  earlier servers and all clients running Build Capture together. Players
+  without the client mod can still join.
 - A 1.20.1 version is not available yet.
 - The browser shows at most 4096 structures and warns if more exist. Commands
   still accept ids outside that list. Up to 4096 local favorites are kept.
@@ -438,3 +512,64 @@ complete walkthrough from selection to finished build.
 The older `gallery/Riverbend/Media/10-materials-and-map.jpg` shows the 1.2
 checklist. Prefer screenshots 18 and 19 for the current supplies screen when
 updating the store gallery. Contact sheet: `gallery/Riverbend/Preview.jpg`.
+
+---
+
+## Publishing on CurseForge (author checklist)
+
+Use the existing **Build Capture** project; do not create a duplicate project
+or relabel the old alpha.5 file as stable.
+
+1. Revoke any exposed publishing credentials before uploading. Log in directly
+   on CurseForge; no API token is needed for a manual upload. Never paste credentials
+   into documentation, logs or chat.
+2. Open the [Author Dashboard](https://authors.curseforge.com/#/projects), select
+   **Build Capture**, and update the project's **Summary** and **Description**
+   with the text above. Keep the name **Build Capture** and license **MIT**.
+   Summary and Description are project fields, not the file changelog.
+3. Open **Files → Upload file** and select the verified
+   `build/libs/buildcapture-1.4.0+mc1.16.5+forge.jar`, or the identical JAR from
+   [GitHub release v1.4.0](https://github.com/Tunwell1/buildcapture/releases/tag/v1.4.0).
+   Upload the JAR itself, not a ZIP, source archive, development JAR or checksum.
+4. Set **Display Name** to `Build Capture 1.4.0 (Minecraft 1.16.5, Forge)`,
+   **Release Type** to **Release**, **Game Version** to **1.16.5** only, and
+   **Mod Loader** to **Forge** only. If shown, set **Java** to **Java 8** and
+   **Environment** to **Client and server**. Do not tag Fabric, NeoForge or 1.20.1.
+5. No other mod is a required dependency. Check that project-level default
+   relations do not add unrelated dependencies; Forge is the loader tag.
+6. Paste the file changelog below. Choose automatic publication after approval
+   if the release should go live as soon as moderation passes. Submit the file.
+7. Wait for approval/publication: **Under Review** is not yet a public release.
+   Check the public project page and Files tab for the **Release** label,
+   **1.16.5 / Forge** tags and default download. Download that file and compare
+   its SHA-256 with the verified value below. Keep older files as historical
+   versions; there is no need to delete them.
+
+If the project is marked **Experimental**, submit it for non-experimental status
+as well; a Release file alone does not remove that restriction on app/search
+visibility.
+
+Verified JAR: **349845 bytes**. SHA-256:
+
+```text
+c9eaa92a0fe46968724bce6f2e602739906d1d441563f7fc192bdcb9cb0a1181
+```
+
+### File changelog (paste into the upload form)
+
+```text
+Build Capture 1.4.0 — stable release for Minecraft 1.16.5 / Forge.
+
+- Organize the structure library with favorites, recursive folders, sorting and rename/move.
+- Undo multiple placements: up to 10 steps by default within one shared 150,000 changed-block budget per player. A grid is one step.
+- Includes palette swaps, snap and mirror, paste-impact previews, protected containers, air modes, repeat placement and tiled grids.
+- Persistent live blueprints include per-layer materials, inventory shortages and supply lists with stack counts.
+- Promotes the verified release candidate without new features or production-code changes.
+
+Protocol remains 13, unchanged from beta.1 and RC.1. Update alpha.5 or earlier servers and all modded clients together. Existing structure, backup and pinned-blueprint formats are unchanged.
+
+Back up worlds and structure files before upgrading. Placement undo is session-only; large pastes can pause the server.
+```
+
+Official guidance: [adding files and release types](https://support.curseforge.com/en/support/solutions/articles/9000197242-file-project-types-and-additional-fields)
+and [project metadata and submission](https://support.curseforge.com/en/support/solutions/articles/9000197241-creating-and-submitting-a-project).

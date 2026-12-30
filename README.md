@@ -125,10 +125,12 @@ You can also run `/capture place house/wing 90 mirrorx noair`. This mirrors the 
 
 ## Installation
 
-1. Install Forge 1.16.5.
-2. [Build 1.4.0 from source](#building-from-source). For published builds, see [GitHub Releases](https://github.com/Tunwell1/buildcapture/releases) or [CurseForge](https://www.curseforge.com/minecraft/mc-mods/build-capture/files).
+1. Install Forge **36.2.42 or newer for Minecraft 1.16.5**.
+2. Download `buildcapture-1.4.0+mc1.16.5+forge.jar` from the [GitHub release v1.4.0](https://github.com/Tunwell1/buildcapture/releases/tag/v1.4.0). Choose the JAR under **Assets**, not a source-code archive or the `.sha256` checksum file.
 3. Put `buildcapture-1.4.0+mc1.16.5+forge.jar` in the `mods` folder of your singleplayer installation or server. Install it on multiplayer clients too for the visual tools.
 4. Start the game. `/capture` needs operator (permission level 2).
+
+Prefer to compile it yourself? See [Building from source](#building-from-source).
 
 **Upgrading?** Version 1.4.0 uses network protocol **13**, unchanged from beta.1 and RC.1, and cannot connect to alpha.5 or earlier modded peers. Update the server and all clients running Build Capture together. Players without the client mod can still join. Existing `.nbt` captures, version backups and pinned blueprint files use their existing formats.
 
