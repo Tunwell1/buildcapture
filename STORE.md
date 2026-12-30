@@ -10,7 +10,7 @@ CurseForge publication is a separate author action.
 | --- | --- |
 | Name | Build Capture |
 | Version | 1.4.0 (stable) |
-| CurseForge display name | Build Capture 1.4.0 (Minecraft 1.16.5, Forge) |
+| Release display name (GitHub / CurseForge) | `buildcapture-1.4.0+mc1.16.5+forge` |
 | CurseForge release type | Release |
 | Minecraft | 1.16.5 |
 | Loader | Forge 36.2.42 or newer (1.16.x) |
@@ -531,7 +531,7 @@ or relabel the old alpha.5 file as stable.
    `build/libs/buildcapture-1.4.0+mc1.16.5+forge.jar`, or the identical JAR from
    [GitHub release v1.4.0](https://github.com/Tunwell1/buildcapture/releases/tag/v1.4.0).
    Upload the JAR itself, not a ZIP, source archive, development JAR or checksum.
-4. Set **Display Name** to `Build Capture 1.4.0 (Minecraft 1.16.5, Forge)`,
+4. Set **Display Name** to `buildcapture-1.4.0+mc1.16.5+forge`,
    **Release Type** to **Release**, **Game Version** to **1.16.5** only, and
    **Mod Loader** to **Forge** only. If shown, set **Java** to **Java 8** and
    **Environment** to **Client and server**. Do not tag Fabric, NeoForge or 1.20.1.
