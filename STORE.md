@@ -30,73 +30,20 @@ Short summary (CurseForge "Summary", under 256 characters):
 
 ## Description
 
-### Save, place or rebuild your Minecraft builds
-
-Build Capture saves a Minecraft build as a normal vanilla `.nbt` structure.
-Take it to another world and either place it at once or rebuild it by hand
-with a live blueprint. No WorldEdit or additional mod dependencies are required.
-
-### Features
-
-- **Capture and reuse builds:** select two corners and save a structure to the
-  world datapack and a shared library outside the world.
-- **Organize your library:** thumbnail browsing, search, favorites, recursive
-  folders, sorting and rename/move without rewriting saved NBT data.
-- **Swap materials:** replace compatible blocks in the palette without changing
-  the original structure file.
-- **Preview before placing:** rotate, mirror and snap builds to block faces;
-  inspect additions, replacements and protected containers. Choose whether to
-  include air, skip air or place only into empty cells.
-- **Repeat and tile:** place repeated sections or grids of up to 64 copies.
-- **Build by hand:** persistent blueprints show live progress, layer controls,
-  materials, inventory shortages and supply lists with stack counts.
-- **Backups and undo:** version history, file-operation undo and multi-step
-  placement undo. By default, retain up to 10 placements sharing a total budget
-  of 150,000 changed blocks per player; a grid counts as one step.
-
-Saved structures can also be loaded with vanilla structure blocks or used in
-datapacks without Build Capture. The mod is needed for its own commands and
-visual tools, not for the vanilla structure format.
-
-### Requirements and multiplayer
-
-**Minecraft 1.16.5, Forge 36.2.42 or newer for that Minecraft version, Java 8.**
-
-For singleplayer, put the JAR in your Forge installation's `mods` folder.
-For multiplayer, install it on the server and on clients that want the browser,
-previews and blueprints. Players without the client mod can still join and use
-authorized commands, but do not get the visual tools.
-
-All `/capture` commands, the browser and blueprints require **operator permission
-level 2**. In singleplayer, enable cheats to use them.
-
-### Quick start
-
-1. Aim at opposite corners and run `/capture pos1` and `/capture pos2`.
-2. Run `/capture save castle/tower`.
-3. Press `C`, select the build and choose **Place** or **Blueprint**.
-4. Position the preview and right-click to place the build or pin the guide.
-
-### Stable 1.4.0 and upgrading
-
-Back up worlds and structure files before updating. Structure, backup and
-pinned-blueprint formats are unchanged. Network protocol **13** is unchanged
-from beta.1 and RC.1; update alpha.5 or earlier servers and all modded clients
-together.
-
-Placement undo is limited to the current session and has no redo. Large pastes
-run synchronously and can pause the server. This file does not support
-Minecraft 1.20.1.
-
-[Full documentation and controls](https://github.com/Tunwell1/buildcapture#readme)
+Use the complete, illustrated [project Description](CURSEFORGE-DESCRIPTION.md).
+Copy that file's contents into the CurseForge **Description** field, not this
+whole author reference. It preserves the selection-to-finished-watermill story,
+adds the current library, palette, placement and supply-list tools, and has no
+release-specific "new in" section. Requirements still identify the supported
+Minecraft version and loader.
 
 ---
 
 ## Detailed reference (optional)
 
-The Description above is the recommended project-page text. The sections below
-provide a longer reference and may be added if desired. Publication instructions
-at the end are for the author, not part of the public Description.
+`CURSEFORGE-DESCRIPTION.md` is the recommended project-page text. The sections
+below provide additional reference. Publication instructions at the end are for
+the author, not part of the public Description.
 
 ### Organized library and multi-step undo
 
@@ -524,8 +471,9 @@ or relabel the old alpha.5 file as stable.
    on CurseForge; no API token is needed for a manual upload. Never paste credentials
    into documentation, logs or chat.
 2. Open the [Author Dashboard](https://authors.curseforge.com/#/projects), select
-   **Build Capture**, and update the project's **Summary** and **Description**
-   with the text above. Keep the name **Build Capture** and license **MIT**.
+   **Build Capture**, and update the project's **Summary** with the text above
+   and **Description** with the contents of `CURSEFORGE-DESCRIPTION.md`.
+   Keep the name **Build Capture** and license **MIT**.
    Summary and Description are project fields, not the file changelog.
 3. Open **Files → Upload file** and select the verified
    `build/libs/buildcapture-1.4.0+mc1.16.5+forge.jar`, or the identical JAR from
