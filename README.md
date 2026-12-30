@@ -1,4 +1,4 @@
-# Build Capture 1.4.0-rc.1
+# Build Capture 1.4.0
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5-62B47A?style=flat-square)
 ![Forge](https://img.shields.io/badge/Forge-36.2.42%2B-orange?style=flat-square)
@@ -11,12 +11,12 @@ Save a Minecraft build as a vanilla `.nbt` structure, take it to another world a
 
 **[Quick start](#quick-start) · [Library and palette](#in-game-browser) · [Live blueprints](#live-blueprints) · [Commands](#commands) · [Build from source](#building-from-source)**
 
-## Release candidate: organized library and multi-step undo
+## New in 1.4.0: organized library and multi-step undo
 
-**Release candidate for Minecraft 1.16.5 / Forge, not a stable release. Back up worlds and structures before testing.**
+**Stable version for Minecraft 1.16.5 / Forge. Back up worlds and structures before upgrading.**
 
-RC.1 freezes the beta feature set; it adds release verification, not new tools.
-See [RC notes and verification](RELEASE-1.4.0-rc.1.md) for results and remaining stable-release gates.
+1.4.0 promotes the verified RC code without adding features or changing file formats.
+See [release notes and verification](RELEASE-1.4.0.md) for results and known limits.
 
 - Select a build and click **☆ / ★** to add or remove a local favorite. **All builds / ★ Only** filters the browser.
 - **Folders…** selects a namespace or folder, including its subfolders. Search and favorites combine with the folder filter.
@@ -126,11 +126,11 @@ You can also run `/capture place house/wing 90 mirrorx noair`. This mirrors the 
 ## Installation
 
 1. Install Forge 1.16.5.
-2. [Build this development version from source](#building-from-source). For published builds, see [GitHub Releases](https://github.com/Tunwell1/buildcapture/releases) or [CurseForge](https://www.curseforge.com/minecraft/mc-mods/build-capture/files).
-3. Put `buildcapture-1.4.0-rc.1+mc1.16.5+forge.jar` in the `mods` folder of your singleplayer installation or server. Install it on multiplayer clients too for the visual tools.
+2. [Build 1.4.0 from source](#building-from-source). For published builds, see [GitHub Releases](https://github.com/Tunwell1/buildcapture/releases) or [CurseForge](https://www.curseforge.com/minecraft/mc-mods/build-capture/files).
+3. Put `buildcapture-1.4.0+mc1.16.5+forge.jar` in the `mods` folder of your singleplayer installation or server. Install it on multiplayer clients too for the visual tools.
 4. Start the game. `/capture` needs operator (permission level 2).
 
-**Upgrading?** This RC uses network protocol **13**, unchanged from beta.1, and cannot connect to alpha.5 or earlier modded peers. Update the server and all clients running Build Capture together. Players without the client mod can still join. Existing `.nbt` captures, version backups and pinned blueprint files use their existing formats.
+**Upgrading?** Version 1.4.0 uses network protocol **13**, unchanged from beta.1 and RC.1, and cannot connect to alpha.5 or earlier modded peers. Update the server and all clients running Build Capture together. Players without the client mod can still join. Existing `.nbt` captures, version backups and pinned blueprint files use their existing formats.
 
 ## Quick start
 
@@ -357,11 +357,11 @@ gradlew.bat runClient -PclientChecks --project-cache-dir build/client-checks/gra
 
 The pure rules live in the `core` package with no Minecraft imports. CI also runs the server checks before uploading a jar. They start a localhost-only Forge server in `build/server-checks/run`, exercise commands, files, history and world edits with two simulated players, and stop automatically. The test subscriber is excluded from the release jar.
 
-Client checks create a fresh disposable world under `build/client-checks/run`, click through English and Russian screens, exercise network rename and multiple undo steps, reconnect, save screenshots there and stop automatically. Test sources compile into separate build directories and are excluded from ordinary release builds. The remaining stable-release gates are tracked in [RELEASE-PLAN-1.4.0.md](RELEASE-PLAN-1.4.0.md).
+Client checks create a fresh disposable world under `build/client-checks/run`, click through English and Russian screens, exercise network rename and multiple undo steps, reconnect, save screenshots there and stop automatically. Test sources compile into separate build directories and are excluded from ordinary release builds. Verification coverage and open follow-up checks are tracked in [RELEASE-PLAN-1.4.0.md](RELEASE-PLAN-1.4.0.md).
 
 Dedicated release checks use `releaseLaunches -PreleaseChecks` and the Python drivers
 in `scripts/release-network.py` and `scripts/release-upgrade.py`. They require a
-desktop/OpenGL, a Java 8 executable and archived legacy fixtures; see the RC notes.
+desktop/OpenGL, a Java 8 executable and archived legacy fixtures; see the release notes.
 Only isolated copies under `build/release-checks/` are opened or modified.
 
 ## License

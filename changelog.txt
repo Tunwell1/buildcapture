@@ -1,6 +1,19 @@
 Build Capture changelog
 =======================
 
+1.4.0
+-----
+
+- Promote the verified release candidate to stable without new features or
+  production-code changes. Include favorites, recursive folders, persistent
+  sorting, byte-preserving rename/move and bounded multi-step placement undo.
+- Retain all 1.4.0 placement, palette, grid and live-blueprint supply tools.
+- Network protocol remains 13, compatible with beta.1 and RC.1. Update alpha.5
+  and earlier servers and modded clients together. Existing structure NBT,
+  version backups and pinned-blueprint formats are unchanged.
+- Back up worlds and structures before upgrading. Large pastes are synchronous;
+  placement undo is session-only. See RELEASE-1.4.0.md for verification and limits.
+
 1.4.0-rc.1
 ----------
 

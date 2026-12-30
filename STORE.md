@@ -1,20 +1,20 @@
-# Build Capture - store copy (1.4.0-rc.1)
+# Build Capture - store copy (1.4.0)
 
-Ready-to-paste text for an approved RC publication. This file does not mean the RC is already published. A release candidate remains a pre-release; use CurseForge's Beta type, not Release.
+Ready-to-paste text for an approved stable publication. This file does not mean the version is already published.
 
 ## Metadata
 
 | Field | Value |
 | --- | --- |
 | Name | Build Capture |
-| Version | 1.4.0-rc.1 (release candidate) |
-| CurseForge release type | Beta |
+| Version | 1.4.0 (stable) |
+| CurseForge release type | Release |
 | Minecraft | 1.16.5 |
 | Loader | Forge 36.2.42 or newer (1.16.x) |
 | License | MIT |
 | Environment | Client and server |
 | CurseForge categories | Server Utility, Utility & QoL |
-| File | `buildcapture-1.4.0-rc.1+mc1.16.5+forge.jar` |
+| File | `buildcapture-1.4.0+mc1.16.5+forge.jar` |
 | Mod id | `buildcapture` |
 | Network protocol | 13 |
 
@@ -28,14 +28,14 @@ Short summary (CurseForge "Summary", under 256 characters):
 
 ### Organized library and multi-step undo
 
-The 1.4.0 release candidate includes favorites, folders, sorting and rename/move in the thumbnail
+Version 1.4.0 includes favorites, folders, sorting and rename/move in the thumbnail
 browser. Click **☆ / ★** on a selected build and **All builds / ★ Only** to
 filter favorites. **Folders…** selects a namespace or recursive folder. Cycle
 the sort button through name, newest/oldest and largest file. These filters
 combine with search and work in both grid and list views.
 
-RC.1 adds no features beyond beta.1. It is intended for final compatibility and
-reliability testing, not as a stable release. Back up worlds and structures.
+The stable version promotes the verified RC code without adding features or
+changing file formats. Back up worlds and structures before upgrading.
 
 **Rename / move** or `/capture rename bridge castle/bridge` moves the current
 world and shared-library copies without changing their NBT bytes or overwriting
@@ -58,7 +58,7 @@ notifications that migrate their favorites. Offline favorites do not migrate.
 
 ### Blueprint supplies and safer building
 
-This is a pre-release of the 1.4.0 line. It builds on the 1.3.0 foundation
+Version 1.4.0 builds on the 1.3.0 foundation
 of thumbnail browsing, material swaps and blueprints that remember your build,
 and adds planning and placement tools for larger projects.
 
@@ -371,9 +371,8 @@ plain English command feedback.
 ### Compatibility and limits
 
 - Minecraft 1.16.5, Forge 36.2.42+ (1.16.x), Java 8.
-- 1.4.0-rc.1 is a release candidate, not stable. Back up worlds and structure files
-  before trying pre-release builds. Stable 1.3.0 remains available for players
-  who do not want pre-release features.
+- 1.4.0 is the stable version of this feature set. Back up worlds and structure
+  files before upgrading. Large pastes run synchronously and can pause the server.
 - Network protocol **13**: update the server and all clients running Build
   Capture together. Players without the client mod can still join.
 - A 1.20.1 version is not available yet.
@@ -411,7 +410,7 @@ The browser screenshots retained from beta.1 are 1280×720 PNGs:
 - `screenshots/23-placement-history.png` — the library showing two retained placement undo steps.
 
 The existing showcase files below are 1920×1080 JPEGs or PNGs. Prepend the new
-browser screenshots for the RC; the 12-image Riverbend story remains a
+browser screenshots for 1.4.0; the 12-image Riverbend story remains a
 complete walkthrough from selection to finished build.
 
 1. `screenshots/18-blueprint-supplies.jpg` — blueprint supplies for the whole watermill: inventory, needed items, shortages and stack packing.

@@ -1,4 +1,4 @@
-# Build Capture 1.4.0 release gates
+# Build Capture 1.4.0 verification and publication
 
 Target: Minecraft 1.16.5, Forge 36.2.42+, Java 8 runtime. Documentation and
 showcase images are English; the UI supports English and Russian.
@@ -28,15 +28,18 @@ Local verification on Windows, 2026-12-30: **45 unit tests passed, 1 skipped**
 Windows junction test passed), **161 Forge server checks passed**, and the real
 client workflow passed, including reload while an old server's catalog request
 was deliberately held in the worker queue. These suites also pass on RC.1.
-The current artifact, upgrade/network results and commands are recorded in
+Stable 1.4.0 repeats the unit/server checks and its 123 production JAR classes
+match RC.1 byte-for-byte. The current artifact and packaging checks are in
+[RELEASE-1.4.0.md](RELEASE-1.4.0.md); the RC network/upgrade/stress baseline is in
 [RELEASE-1.4.0-rc.1.md](RELEASE-1.4.0-rc.1.md); historical beta results remain in
 [RELEASE-1.4.0-beta.1.md](RELEASE-1.4.0-beta.1.md).
 
-## RC verification / before stable
+## Release verification and open follow-up checks
 
-RC.1 freezes beta.1 without new features. Results below distinguish completed
-local verification from outstanding stable-release gates; cutting a candidate
-does not imply independent feedback, alternate-platform coverage or publication.
+The author requested promoting the verified RC code to stable 1.4.0 without
+new features. This is a version promotion, not a claim that every originally
+planned check has been completed. Independent feedback and a second Forge build
+remain explicitly open below. Public tagging/upload still requires approval.
 
 - [x] Upgrade a backed-up real 1.3.0 world and an alpha.5 world. Verify existing
       captures and histories by byte comparison, and resume pinned blueprints.
@@ -52,18 +55,22 @@ does not imply independent feedback, alternate-platform coverage or publication.
 - [ ] Exercise the minimum supported Forge/Java runtime and a current compatible
       Forge 1.16.5 version. Repeat server checks on Linux through CI.
       Local RC checks cover Forge 36.2.42 with Java 8u181 and 8u504; another
-      Forge build and Linux CI status are not claimed by these local results.
+      Forge build remains untested. RC commit `8e62bbe` also passed Linux CI
+      ([run 52654303834](https://github.com/Tunwell1/buildcapture/actions/runs/52654303834));
+      the stable commit needs its own successful run.
 - [ ] Collect independent beta play-test feedback. Resolve every reproducible
       crash, data-loss/duplication bug and permission bypass with regression tests.
 - [x] Produce `1.4.0-rc.1` without new features. Repeat checks against the final
       candidate; changes after verification require another verification pass.
+- [x] Build and verify stable `1.4.0`, preserving the RC's production code and
+      recording a new artifact checksum in [RELEASE-1.4.0.md](RELEASE-1.4.0.md).
 
 ## Publishing (requires author approval)
 
 - [x] Update version, README, changelog, store text and final release notes.
 - [ ] Ensure `master` is committed and clean; CI passes for the exact commit.
 - [ ] Create stable tag and GitHub release; upload and re-download the JAR to
-      verify its checksum. Mark it stable only after the gates above pass.
+      verify its checksum. Record outstanding coverage accurately.
 - [ ] Upload the same JAR to CurseForge with the correct release type and verify
       approval, supported game versions, changelog and live project description.
 - [ ] Revoke credentials previously shared in chat. Use local authentication or
