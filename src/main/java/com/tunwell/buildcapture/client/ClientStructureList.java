@@ -23,17 +23,19 @@ public final class ClientStructureList {
     private static List<StructureCatalog.Entry> entries = Collections.emptyList();
     private static String libraryPath = "";
     private static boolean canUndo;
-    private static boolean canUnplace;
+    private static int undoDepth;
+    private static int total;
     private static int version;
 
     private ClientStructureList() {
     }
 
-    public static void set(List<StructureCatalog.Entry> list, String path, boolean undo, boolean unplace) {
+    public static void set(List<StructureCatalog.Entry> list, String path, boolean undo, int unplace, int totalCount) {
         entries = Collections.unmodifiableList(list);
         libraryPath = path == null ? "" : path;
         canUndo = undo;
-        canUnplace = unplace;
+        undoDepth = unplace;
+        total = totalCount;
         version++;
     }
 
@@ -51,8 +53,11 @@ public final class ClientStructureList {
     }
 
     public static boolean canUnplace() {
-        return canUnplace;
+        return undoDepth > 0;
     }
+
+    public static int undoDepth() { return undoDepth; }
+    public static int total() { return total; }
 
     /** Bumped on every server reply, so the screen knows when to rebuild. */
     public static int version() {
@@ -69,7 +74,9 @@ public final class ClientStructureList {
         entries = Collections.emptyList();
         libraryPath = "";
         canUndo = false;
-        canUnplace = false;
+        undoDepth = 0;
+        total = 0;
+        BrowserPreferences.reset();
         version++;
     }
 }

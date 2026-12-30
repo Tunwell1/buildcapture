@@ -1,4 +1,4 @@
-# Build Capture 1.4.0-alpha.5
+# Build Capture 1.4.0-beta.1
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5-62B47A?style=flat-square)
 ![Forge](https://img.shields.io/badge/Forge-36.2.42%2B-orange?style=flat-square)
@@ -11,7 +11,27 @@ Save a Minecraft build as a vanilla `.nbt` structure, take it to another world a
 
 **[Quick start](#quick-start) · [Library and palette](#in-game-browser) · [Live blueprints](#live-blueprints) · [Commands](#commands) · [Build from source](#building-from-source)**
 
-## In development: blueprint supplies
+## In development: organized library and multi-step undo
+
+**Beta pre-release for Minecraft 1.16.5 / Forge. Back up worlds and structures before testing.**
+
+- Select a build and click **☆ / ★** to add or remove a local favorite. **All builds / ★ Only** filters the browser.
+- **Folders…** selects a namespace or folder, including its subfolders. Search and favorites combine with the folder filter.
+- Click the ordering button to cycle **Name A–Z**, **Name Z–A**, **Newest first**, **Oldest first** and **Largest file**. Equal dates and sizes sort by full id.
+- **Rename / move** accepts `namespace:folder/name`, or use `/capture rename bridge castle/bridge`. It moves the current world's and shared library's files without changing their contents or overwriting a destination. Other worlds' datapacks are not changed. Existing pinned blueprints remain independent snapshots.
+- **Undo (N)** or repeated `/capture unplace` steps back through retained placements, newest first. A tiled paste is one step; each repeat confirmation is another. By default, keep up to **10 edits** within a **shared 150,000 changed-block budget** per connected player.
+
+Browser choices and up to 4096 favorites are saved under `buildcapture_browser/` in the client game directory, per player. Local worlds share these choices; multiplayer servers are separated by their exact address. Successful rename notifications migrate favorites for connected modded operators. Offline favorites are not rewritten automatically. The browser lists at most 4096 structures and warns if the catalog is larger; commands still accept ids outside that list.
+
+Rename makes backups under the **old id** before moving either copy. Different world and library copies stay different. If a later move fails, earlier moves are rolled back; backups remain available if external filesystem changes prevent rollback. To move back, rename in reverse. **Undo file** does not undo a rename, and restoring an old-id backup creates that old id again.
+
+<p align="center">
+  <img src="screenshots/20-library-favorites.png" width="49%" alt="Two starred builds filtered in the thumbnail library, sorted by reverse name">
+  <img src="screenshots/21-rename-structure.png" width="49%" alt="Moving a bridge from beta/bridge into organized/bridge without overwriting files">
+</p>
+<p align="center"><em>Local favorites and folder-based organization, kept outside the saved structure files.</em></p>
+
+### Blueprint supplies
 
 Pin a **Blueprint** and press `B` to plan your next trip. If the roof needs 95 stairs and you're carrying 24, **Bring** shows 71 and **Pack as** shows `1×64 + 7`. That takes two slots. Each material uses its own stack limit, including signs (16) and beds (1).
 
@@ -31,7 +51,7 @@ Build a fence from a short section, or cover a courtyard with one patterned tile
 
 1. Press `U` to edit the grid. Use the arrow keys to extend a row relative to the direction you face. Press the opposite arrow to shorten it.
 2. Extend along a second axis for a floor, or press `Page Up` / `Page Down` to make a wall. Press `U` again to move the whole grid without resizing it.
-3. Check the combined counts and right-click once to paste. **Undo placement** or `/capture unplace` restores the whole grid in one go.
+3. Check the combined counts and right-click once to paste. **Undo (N)** or `/capture unplace` restores the whole grid in one go.
 
 <p align="center">
   <img src="screenshots/16-repeat-wall.jpg" width="49%" alt="Two garden wall sections already placed with the next pair lined up to the east">
@@ -39,7 +59,7 @@ Build a fence from a short section, or cover a courtyard with one patterned tile
 </p>
 <p align="center"><em>Repeat advances the wall by two sections. The courtyard uses six copies of a 3×3 tile in one paste.</em></p>
 
-**Next to the last copy.** Look along the desired axis and press `Y` to move by exactly one full footprint, including any grid and rotation. To keep going, press `K` to lock the current direction. After each successful paste, the preview steps that way and waits for a fresh confirmation. You can look around without changing direction. Press `K` again to switch repeat off, or `Esc` to finish. Each confirmation is a separate edit; only the most recent one can be undone.
+**Next to the last copy.** Look along the desired axis and press `Y` to move by exactly one full footprint, including any grid and rotation. To keep going, press `K` to lock the current direction. After each successful paste, the preview steps that way and waits for a fresh confirmation. You can look around without changing direction. Press `K` again to switch repeat off, or `Esc` to finish. Each confirmation is a separate undo step within the retained history.
 
 ### Safer placement
 
@@ -104,10 +124,10 @@ You can also run `/capture place house/wing 90 mirrorx noair`. This mirrors the 
 
 1. Install Forge 1.16.5.
 2. [Build this development version from source](#building-from-source). For published builds, see [GitHub Releases](https://github.com/Tunwell1/buildcapture/releases) or [CurseForge](https://www.curseforge.com/minecraft/mc-mods/build-capture/files).
-3. Put `buildcapture-1.4.0-alpha.5+mc1.16.5+forge.jar` in the `mods` folder of your singleplayer installation or server. Install it on multiplayer clients too for the visual tools.
+3. Put `buildcapture-1.4.0-beta.1+mc1.16.5+forge.jar` in the `mods` folder of your singleplayer installation or server. Install it on multiplayer clients too for the visual tools.
 4. Start the game. `/capture` needs operator (permission level 2).
 
-**Upgrading?** This alpha uses network protocol **12**, shared with alpha.4. When upgrading from older protocols, update the server and all clients running Build Capture together. Players without the client mod can still join.
+**Upgrading?** This beta uses network protocol **13** and cannot connect to alpha.5 or earlier modded peers. Update the server and all clients running Build Capture together. Players without the client mod can still join. Existing `.nbt` captures, version backups and pinned blueprint files use their existing formats.
 
 ## Quick start
 
@@ -129,7 +149,9 @@ You can also run `/capture place house/wing 90 mirrorx noair`. This mirrors the 
 | `/capture move <direction> [blocks]` | Move the whole box without changing its size. |
 | `/capture save <name>` | Save the box as a datapack structure. |
 | `/capture place <name> [90\|180\|270] [mirrorx\|mirrorz] [noair\|aironly] [replacecontainers] [noundo] [direction=count] [direction=count]` | Place a capture or grid in front of you. Mirror before rotation. Press Tab for available options. |
-| `/capture unplace` | Undo your last placement in this session, in its original dimension. |
+| `/capture unplace` | Undo the newest retained placement in this session, in its original dimension. Repeat for older steps. |
+| `/capture unplace clear` | Forget all your placement undo steps without changing terrain. |
+| `/capture rename <old_name> <new_name>` | Rename or move both current copies without overwriting; backups stay under the old name. |
 | `/capture history <name>` | List up to 20 world and 20 library backups, newest first in each group. Click to fill in a restore command. |
 | `/capture restore <name> <version>` | Restore a version from history to the world and configured library. Works for deleted structures too. |
 | `/capture info <name>` | Show the size, the file size and where the copies of a structure live. |
@@ -246,7 +268,7 @@ Up to 64 swaps apply together to the current selection; choosing another build o
 - **Import .nbt** opens the system file dialog; you can also drop `.nbt` files onto the game window. The file is uploaded to the server in chunks, validated there, and written to both the world datapack and the shared library under a free id (`castle.nbt` → `buildcapture:castle`, or `buildcapture:castle_2` if taken). Only operators can import.
 - **Delete** removes the entry from both places, keeping a backup, and asks for a second click first.
 - **Include air / Skip air / Air only** sets the initial [placement mode](#safer-placement). You can change it with `J` during the preview.
-- **Undo placement** restores the blocks and block inventories your last placement replaced. It is independent of **Undo file**, which reverts your last save, import, delete or version restore.
+- **Undo (N)** restores the blocks and block inventories of the newest retained placement. Repeat to undo older edits. It is independent of **Undo file**, which reverts your last save, import, delete or version restore.
 - **History** lets you pick a timestamp from the World or Library tab and press **Restore**. The current version is backed up before replacement.
 - **Open library folder** opens `buildcapture_structures` in the file manager (only meaningful when the server runs on your own machine).
 
@@ -260,7 +282,7 @@ Uploading is capped by `capture.importMaxMb`. The server validates library chang
 
 **Reading a grid.** The dimensions at the top describe one copy. `3 -X × 2 +Z` means three copies to the west and two to the south, including the amber first copy. The grid directions stay in world space when you rotate the template. The spacing follows its rotated size, including any empty border. Grids and repeat apply to **Place** only.
 
-**Undo limit.** If the edit exceeds the server's limit, normal confirmation stops. Hold `Shift` and right-click to place without undo, or add `noundo` to the command. If the edit grows past the limit after the survey, the server stops before writing any blocks. A paste that changes nothing keeps your previous undo.
+**Undo limit.** If the edit exceeds the server's limit, normal confirmation stops. Hold `Shift` and right-click to place without undo, or add `noundo` to the command. A successful over-limit paste clears the entire placement history. If the edit grows past the limit after the survey, the server stops before writing any blocks. Rejected and unchanged pastes keep existing history. Older retained edits are evicted as needed to fit a successful undoable paste within the shared budget.
 
 **Snapping.** Aim at the top, side or underside of a block and press `G`. The first copy sits flush against the face. The panel now shows the amber cell's coordinates instead of the minimum corner. `H` changes which part of that copy touches the cell. For even lengths, the center uses the lower of the two middle coordinates. Moving the grid moves the contact point with it. `Home` clears the snap, grid and repeat direction and restores the starting position relative to you, keeping rotation, mirror, palette and air settings.
 
@@ -284,7 +306,7 @@ Before a capture overwrites an existing structure, the old file is copied to `<w
 
 `/capture undo` checks both files and their backups before making changes. It stops if a copy has changed, a required backup is gone or the undo record predates 1.1.9. Use **History** to deliberately select an older version.
 
-`/capture unplace` is separate: it remembers one placement per connected player until logout or server shutdown. Return to the same dimension to undo it. If a replaced block or its inventory has since changed, the undo stops before touching the terrain. Skipped air is not part of this check. Loaded entities spawned by the placement are removed. Physics outside the template, such as flowing water, is not rolled back.
+`/capture unplace` is separate: it retains up to `capture.undoMaxEdits` placements per connected player until logout or server shutdown, sharing `capture.undoMaxBlocks` across all steps. Oldest edits are evicted first. Return to the dimension of the newest step and load its area to undo it. If a replaced block or its inventory has since changed, the whole undo stops without consuming that step. Skipped air is not part of this check. `/capture unplace clear` forgets history without changing the world. Loaded entities spawned by the placement are removed; unloaded entities and physics outside the template, such as flowing water, are not rolled back. There is no redo.
 
 <p align="center">
   <img src="gallery/Riverbend/Media/05-version-history.jpg" width="72%" alt="The History screen listing World backups for the watermill">
@@ -301,7 +323,8 @@ Before a capture overwrites an existing structure, the old file is copied to `<w
 | `capture.clearAfterSave` | `true` | Drop the selection after a successful save. |
 | `capture.importMaxMb` | 16 | Largest `.nbt` file the browser accepts (1–64 MB). |
 | `capture.previewMaxBlocks` | 150 000 | Largest build drawn block by block in the preview (1 000–150 000); bigger builds show only the box. |
-| `capture.undoMaxBlocks` | 150 000 | Changed blocks remembered per player (1–1 000 000). Larger placements require `Shift` + right-click or `noundo`. |
+| `capture.undoMaxBlocks` | 150 000 | Total changed blocks across each player's placement undo history (1–1 000 000). A larger single paste needs explicit confirmation and clears that history. |
+| `capture.undoMaxEdits` | 10 | Maximum placement undo steps per connected player (1–32), also limited by the shared block budget. |
 | `capture.previewTranslucent` | `true` | Draw the ghost as translucent models; `false` makes it solid. The geometry is cached either way. |
 
 There is no per-side cap on the selection: the box is limited only by the build height.
@@ -325,9 +348,13 @@ Checks:
 ```
 gradlew.bat test                       # unit tests for the Minecraft-free core
 gradlew.bat runServer -PserverChecks    # automatic two-player Forge integration suite
+gradlew.bat runClient -PclientChecks --project-cache-dir build/client-checks/gradle-cache
+# The client check requires a desktop/OpenGL; the separate cache avoids stale-output cleanup between test variants.
 ```
 
 The pure rules live in the `core` package with no Minecraft imports. CI also runs the server checks before uploading a jar. They start a localhost-only Forge server in `build/server-checks/run`, exercise commands, files, history and world edits with two simulated players, and stop automatically. The test subscriber is excluded from the release jar.
+
+Client checks create a fresh disposable world under `build/client-checks/run`, click through English and Russian screens, exercise network rename and multiple undo steps, reconnect, save screenshots there and stop automatically. Test sources compile into separate build directories and are excluded from ordinary release builds. The remaining stable-release gates are tracked in [RELEASE-PLAN-1.4.0.md](RELEASE-PLAN-1.4.0.md).
 
 ## License
 

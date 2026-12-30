@@ -14,23 +14,26 @@ import java.util.function.Supplier;
 
 /** Sends the structure browser contents from the server to one client. */
 public final class StructureListPacket {
+    public static final int MAX_ENTRIES = 4096;
     private final List<StructureCatalog.Entry> entries;
     private final String libraryPath;
     private final boolean canUndo;
-    private final boolean canUnplace;
+    private final int undoDepth;
+    private final int total;
 
     public StructureListPacket(List<StructureCatalog.Entry> entries, String libraryPath,
-                               boolean canUndo, boolean canUnplace) {
+                               boolean canUndo, int undoDepth, int total) {
         this.entries = entries;
         this.libraryPath = libraryPath;
         this.canUndo = canUndo;
-        this.canUnplace = canUnplace;
+        this.undoDepth = undoDepth;
+        this.total = total;
     }
 
     public static void encode(StructureListPacket message, PacketBuffer buffer) {
         buffer.writeVarInt(message.entries.size());
         for (StructureCatalog.Entry entry : message.entries) {
-            buffer.writeUtf(entry.id().toString());
+            buffer.writeUtf(entry.id().toString(), 256);
             buffer.writeBoolean(entry.inWorld());
             buffer.writeBoolean(entry.inLibrary());
             buffer.writeVarInt(entry.size().getX());
@@ -41,11 +44,13 @@ public final class StructureListPacket {
         }
         buffer.writeUtf(message.libraryPath, 512);
         buffer.writeBoolean(message.canUndo);
-        buffer.writeBoolean(message.canUnplace);
+        buffer.writeVarInt(message.undoDepth);
+        buffer.writeVarInt(message.total);
     }
 
     public static StructureListPacket decode(PacketBuffer buffer) {
         int count = buffer.readVarInt();
+        if (count < 0 || count > MAX_ENTRIES) throw new IllegalArgumentException("Catalog size");
         List<StructureCatalog.Entry> entries = new ArrayList<>(count);
         for (int index = 0; index < count; index++) {
             ResourceLocation id = ResourceLocation.tryParse(buffer.readUtf(256));
@@ -63,14 +68,17 @@ public final class StructureListPacket {
         }
         String libraryPath = buffer.readUtf(512);
         boolean canUndo = buffer.readBoolean();
-        return new StructureListPacket(entries, libraryPath, canUndo, buffer.readBoolean());
+        int undoDepth = buffer.readVarInt();
+        int total = buffer.readVarInt();
+        if (undoDepth < 0 || undoDepth > 32 || total < count) throw new IllegalArgumentException("Catalog metadata");
+        return new StructureListPacket(entries, libraryPath, canUndo, undoDepth, total);
     }
 
     public void handle(Supplier<NetworkEvent.Context> supplier) {
         NetworkEvent.Context context = supplier.get();
         context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
                 () -> () -> com.tunwell.buildcapture.client.ClientStructureList
-                        .set(this.entries, this.libraryPath, this.canUndo, this.canUnplace)));
+                        .set(this.entries, this.libraryPath, this.canUndo, this.undoDepth, this.total)));
         context.setPacketHandled(true);
     }
 }

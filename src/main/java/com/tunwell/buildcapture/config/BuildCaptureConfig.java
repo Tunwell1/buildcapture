@@ -10,6 +10,7 @@ public final class BuildCaptureConfig {
     public static final ForgeConfigSpec.IntValue CAPTURE_IMPORT_MAX_MB;
     public static final ForgeConfigSpec.IntValue CAPTURE_PREVIEW_MAX_BLOCKS;
     public static final ForgeConfigSpec.IntValue CAPTURE_UNDO_MAX_BLOCKS;
+    public static final ForgeConfigSpec.IntValue CAPTURE_UNDO_MAX_EDITS;
     public static final ForgeConfigSpec.BooleanValue CAPTURE_PREVIEW_TRANSLUCENT;
 
     static {
@@ -37,9 +38,13 @@ public final class BuildCaptureConfig {
                         "weak clients if a very large preview still stutters or runs out of memory.")
                 .defineInRange("previewMaxBlocks", 150_000, 1_000, 150_000);
         CAPTURE_UNDO_MAX_BLOCKS = builder
-                .comment("Changed blocks held in memory per online player for /capture unplace.",
-                        "Larger placements still work but cannot be undone.")
+                .comment("Total changed blocks held across each online player's placement undo history.",
+                        "Oldest edits are evicted when the shared budget is full.",
+                        "A single larger placement needs explicit confirmation and clears the history.")
                 .defineInRange("undoMaxBlocks", 150_000, 1, 1_000_000);
+        CAPTURE_UNDO_MAX_EDITS = builder
+                .comment("Maximum placement undo steps per online player. History is cleared on logout or server stop.")
+                .defineInRange("undoMaxEdits", 10, 1, 32);
         CAPTURE_PREVIEW_TRANSLUCENT = builder
                 .comment("Draw the placement preview as translucent block models.",
                         "Turn this off for a solid preview; the geometry cost is cached either way,",

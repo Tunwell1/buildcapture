@@ -13,11 +13,18 @@ group = mod_group_id
 // The functional suite runs under Forge in a separate build and game directory.
 // Keep its event subscriber out of normal classes, runs and release artifacts.
 def serverChecks = providers.gradleProperty('serverChecks').isPresent()
+def clientChecks = providers.gradleProperty('clientChecks').isPresent()
+if (serverChecks && clientChecks) throw new GradleException('Run server and client checks separately')
 def checkDir = file('build/server-checks/run')
 if (serverChecks) {
     layout.buildDirectory.set(file('build/server-checks/classes-build'))
     sourceSets.main.java.srcDir('src/serverTest/java')
     tasks.named('jar').configure { exclude '**/ServerProbe*.class' }
+}
+if (clientChecks) {
+    layout.buildDirectory.set(file('build/client-checks/classes-build'))
+    sourceSets.main.java.srcDir('src/clientTest/java')
+    tasks.named('jar').configure { exclude '**/ClientProbe*.class' }
 }
 
 base {
@@ -97,6 +104,11 @@ minecraft {
 
         client {
             // Plain development client; useful for testing the mod locally.
+            if (clientChecks) {
+                workingDirectory project.file('build/client-checks/run')
+                args '--width', '1280', '--height', '720', '--username', 'Tester'
+                property 'buildcapture.clientProbe', 'true'
+            }
         }
 
         server {
@@ -142,6 +154,30 @@ spawn-animals=false
             if (!(log =~ /PROBE Completed: [1-9][0-9]* passed, 0 failed/) || log.contains('Server thread/ERROR')) {
                 throw new GradleException('Server checks failed; see build/server-checks/run/logs/latest.log')
             }
+        }
+    }
+}
+
+if (clientChecks) {
+    tasks.matching { it.name == 'runClient' }.configureEach {
+        timeout = Duration.ofMinutes(6)
+        doFirst {
+            def dir = file('build/client-checks/run')
+            // This directory contains only generated probe worlds and screenshots.
+            // A previous run's shared library must not affect the next result.
+            project.delete(dir)
+            dir.mkdirs()
+            new File(dir, 'options.txt').text = '''lang:en_us
+guiScale:2
+renderDistance:4
+mipmapLevels:0
+soundCategory_master:0.0
+tutorialStep:none
+'''
+        }
+        doLast {
+            if (!file('build/client-checks/run/logs/latest.log').text.contains('CLIENT BETA PASS'))
+                throw new GradleException('Client checks failed; see build/client-checks/run/logs/latest.log')
         }
     }
 }

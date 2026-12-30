@@ -1,22 +1,22 @@
-# Build Capture - store copy (1.4.0-alpha.5)
+# Build Capture - store copy (1.4.0-beta.1)
 
-Ready-to-paste text for CurseForge. Keep it in sync with the released jar.
+Ready-to-paste text for the next beta publication. This file does not mean the beta is already published.
 
 ## Metadata
 
 | Field | Value |
 | --- | --- |
 | Name | Build Capture |
-| Version | 1.4.0-alpha.5 (pre-release) |
-| CurseForge release type | Alpha |
+| Version | 1.4.0-beta.1 (pre-release) |
+| CurseForge release type | Beta |
 | Minecraft | 1.16.5 |
 | Loader | Forge 36.2.42 or newer (1.16.x) |
 | License | MIT |
 | Environment | Client and server |
 | CurseForge categories | Server Utility, Utility & QoL |
-| File | `buildcapture-1.4.0-alpha.5+mc1.16.5+forge.jar` |
+| File | `buildcapture-1.4.0-beta.1+mc1.16.5+forge.jar` |
 | Mod id | `buildcapture` |
-| Network protocol | 12 |
+| Network protocol | 13 |
 
 Short summary (CurseForge "Summary", under 256 characters):
 
@@ -25,6 +25,33 @@ Short summary (CurseForge "Summary", under 256 characters):
 ---
 
 ## Description
+
+### Organized library and multi-step undo
+
+This beta adds favorites, folders, sorting and rename/move to the thumbnail
+browser. Click **☆ / ★** on a selected build and **All builds / ★ Only** to
+filter favorites. **Folders…** selects a namespace or recursive folder. Cycle
+the sort button through name, newest/oldest and largest file. These filters
+combine with search and work in both grid and list views.
+
+**Rename / move** or `/capture rename bridge castle/bridge` moves the current
+world and shared-library copies without changing their NBT bytes or overwriting
+an existing destination. Different copies remain different. Both are backed up
+under the old id first; earlier moves roll back if a later move fails. Backups
+remain available if external filesystem changes prevent rollback. Rename in
+reverse to move back; file undo does not undo rename. Other worlds' datapacks
+and pinned blueprint snapshots are not changed.
+
+**Undo (N)** shows retained placement steps. Repeated `/capture unplace` undoes
+them newest first. By default, keep up to 10 edits sharing a total budget of
+150000 changed blocks per connected player, not 150000 per step. Each grid is
+one step and each repeat confirmation is another. The oldest edits are evicted
+when needed. `/capture unplace clear` forgets history without changing terrain.
+
+Favorites and browser choices live separately under `buildcapture_browser/`
+in the client game directory, per player. Local worlds share them; multiplayer
+addresses have separate choices. Connected modded operators receive rename
+notifications that migrate their favorites. Offline favorites do not migrate.
 
 ### Blueprint supplies and safer building
 
@@ -86,7 +113,7 @@ snap, grid and repeat while keeping rotation, mirror, palette and air settings.
 grid with the arrow keys and `Page Up` / `Page Down`. The amber outline marks
 the first copy. Press `U` again to move the whole grid; press the opposite
 direction to shorten it. Then confirm once to place the group and use
-**Undo placement** or `/capture unplace` to restore it as one edit.
+**Undo (N)** or `/capture unplace` to restore it as one edit.
 
 - Grids can extend along up to two world axes and contain up to 64 copies and
   262,144 cells including template air. Every copy must fit the build height
@@ -97,7 +124,7 @@ direction to shorten it. Then confirm once to place the group and use
   direction: after each successful paste the preview advances and waits for a
   fresh confirmation. Look around freely while the direction stays fixed.
   Press `K` again to switch repeat off or `Esc` to finish. Each confirmation is
-  a separate edit; only the most recent one can be undone.
+  a separate step within the retained undo history.
 - From chat, use `direction=count` on one or two axes, for example
   `/capture place garden_wall west=4 up=2 mirrorx noair`. Counts include the
   first copy. Grids and repeat apply to **Place**, not blueprints.
@@ -234,13 +261,14 @@ if the capture has since been deleted. Version timestamps use the server clock.
 It stops if a copy has changed, a required backup is gone or the undo record
 predates 1.1.9. Use **History** to deliberately select an older version.
 
-`/capture unplace` is separate from file undo: it remembers one placement per
-connected player until logout or server shutdown. Return to the same dimension
-to undo it. It restores replaced blocks and block inventories, including the
-whole grid from a single paste. If a replaced block or its inventory has since
-changed, the undo stops before touching the terrain. Loaded entities spawned by
-the placement are removed. Physics outside the template, such as flowing water,
-is not rolled back.
+`/capture unplace` is separate from the single-step file undo: it retains up to
+`capture.undoMaxEdits` placements until logout or server shutdown, within the
+shared block budget. Return to the newest step's dimension and load its area.
+Changed blocks or inventories stop the whole undo without consuming that step.
+Loaded entities spawned by that placement are removed. Unloaded entities and
+later physics such as flowing water are not rolled back. There is no redo.
+Rejected and empty pastes preserve history; a successful, explicitly confirmed
+over-limit paste clears the entire placement history.
 
 ### Commands
 
@@ -254,7 +282,9 @@ is not rolled back.
 | `/capture move <direction> [blocks]` | Move the whole box without changing its size. |
 | `/capture save <name>` | Save the box as a datapack structure. |
 | `/capture place <name> [90\|180\|270] [mirrorx\|mirrorz] [noair\|aironly] [replacecontainers] [noundo] [direction=count] [direction=count]` | Place a capture or grid in front of you. Mirror before rotation. Press Tab for options. |
-| `/capture unplace` | Undo your last placement in this session, in its original dimension. |
+| `/capture unplace` | Undo the newest retained placement; repeat for older steps. |
+| `/capture unplace clear` | Forget your placement history without changing terrain. |
+| `/capture rename <old_name> <new_name>` | Rename/move both current copies without overwriting; backups stay under the old name. |
 | `/capture history <name>` | List up to 20 world and 20 library backups, newest first in each group. Click to fill in a restore command. |
 | `/capture restore <name> <version>` | Restore a version from history to the world and configured library. Works for deleted structures too. |
 | `/capture info <name>` | Show the size, the file size and where the copies of a structure live. |
@@ -313,7 +343,8 @@ the build five blocks. `Shift` gives five-block preview steps where applicable.
 | `capture.clearAfterSave` | `true` | Drop the selection after a successful save. |
 | `capture.importMaxMb` | 16 | Largest `.nbt` file the browser accepts (1–64 MB). |
 | `capture.previewMaxBlocks` | 150000 | Largest build drawn block by block in the preview (1000–150000); bigger builds show only the box. |
-| `capture.undoMaxBlocks` | 150000 | Changed blocks remembered per player (1–1000000). Larger placements require `Shift` + right-click or `noundo`. |
+| `capture.undoMaxBlocks` | 150000 | Total changed blocks across each player's placement history (1–1000000). Larger single pastes require explicit confirmation and clear history. |
+| `capture.undoMaxEdits` | 10 | Maximum placement undo steps per connected player (1–32), within the shared block budget. |
 | `capture.previewTranslucent` | `true` | Draw the ghost as translucent models; `false` makes it solid. |
 
 There is no per-side cap on the selection: the box is limited only by the build
@@ -337,12 +368,14 @@ plain English command feedback.
 ### Compatibility and limits
 
 - Minecraft 1.16.5, Forge 36.2.42+ (1.16.x), Java 8.
-- 1.4.0-alpha.5 is an alpha pre-release. Back up worlds and structure files
+- 1.4.0-beta.1 is a beta pre-release. Back up worlds and structure files
   before trying pre-release builds. Stable 1.3.0 remains available for players
-  who do not want alpha features.
-- Network protocol **12**: update the server and all clients running Build
+  who do not want pre-release features.
+- Network protocol **13**: update the server and all clients running Build
   Capture together. Players without the client mod can still join.
 - A 1.20.1 version is not available yet.
+- The browser shows at most 4096 structures and warns if more exist. Commands
+  still accept ids outside that list. Up to 4096 local favorites are kept.
 - The box is limited only by the build height; there is no per-side cap.
 - Imported files are capped by `capture.importMaxMb`. A full block preview is
   limited to structures within 1024 blocks per axis, 1536 palette entries and
@@ -367,8 +400,15 @@ MIT. Minecraft is not affiliated with and does not endorse this mod.
 
 ## Screenshots
 
-All files are 1920×1080 JPEGs or PNGs. Recommended CurseForge gallery order for
-1.4.0-alpha.5 puts the new tools first; the 12-image Riverbend story remains a
+The beta browser screenshots are 1280×720 PNGs:
+
+- `screenshots/20-library-favorites.png` — local favorites in the thumbnail gallery, with reverse name sorting.
+- `screenshots/21-rename-structure.png` — moving a bridge into a new folder without overwriting existing names.
+- `screenshots/22-library-folders.png` — namespace and recursive-folder picker with build counts.
+- `screenshots/23-placement-history.png` — the library showing two retained placement undo steps.
+
+The existing showcase files below are 1920×1080 JPEGs or PNGs. Prepend the new
+browser screenshots for the beta; the 12-image Riverbend story remains a
 complete walkthrough from selection to finished build.
 
 1. `screenshots/18-blueprint-supplies.jpg` — blueprint supplies for the whole watermill: inventory, needed items, shortages and stack packing.

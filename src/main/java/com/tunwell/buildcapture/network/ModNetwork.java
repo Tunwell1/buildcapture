@@ -10,7 +10,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "12";
+    private static final String PROTOCOL = "13";
 
     // The capture commands run on the server, so the channel must also accept
     // clients that do not have the mod: they cannot render the box, but they can
@@ -114,5 +114,7 @@ public final class ModNetwork {
                 ThumbnailPacket::decode, ThumbnailPacket::handle);
         CHANNEL.registerMessage(13, PlacementReportPacket.class, PlacementReportPacket::encode,
                 PlacementReportPacket::decode, PlacementReportPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(14, StructureRenamedPacket.class, StructureRenamedPacket::encode,
+                StructureRenamedPacket::decode, StructureRenamedPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 }

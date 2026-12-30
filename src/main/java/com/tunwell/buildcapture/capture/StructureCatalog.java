@@ -1,6 +1,7 @@
 package com.tunwell.buildcapture.capture;
 
 import com.tunwell.buildcapture.BuildCapture;
+import com.tunwell.buildcapture.core.LibraryView;
 import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.ListNBT;
@@ -33,7 +34,7 @@ public final class StructureCatalog {
     private StructureCatalog() {
     }
 
-    public static final class Entry {
+    public static final class Entry implements LibraryView.Item {
         private final ResourceLocation id;
         private final boolean world;
         private final boolean library;
@@ -54,6 +55,8 @@ public final class StructureCatalog {
         public ResourceLocation id() {
             return id;
         }
+
+        @Override public String name() { return id.toString(); }
 
         public boolean inWorld() {
             return world;
@@ -81,7 +84,8 @@ public final class StructureCatalog {
         for (Path file : collect(worldData)) {
             String text = StructureLibrary.toId(worldData, file);
             ResourceLocation id = text == null ? null : ResourceLocation.tryParse(text);
-            if (id == null) {
+            if (id == null || text.length() > 256 || !CaptureExporter.isSafeId(id)
+                    || CaptureExporter.datapackPath(server, id) == null) {
                 continue;
             }
             Cached info = metadata(file);
@@ -90,7 +94,7 @@ public final class StructureCatalog {
 
         for (String text : StructureLibrary.list()) {
             ResourceLocation id = ResourceLocation.tryParse(text);
-            if (id == null) {
+            if (id == null || text.length() > 256 || !CaptureExporter.isSafeId(id)) {
                 continue;
             }
             Path file = StructureLibrary.path(id);

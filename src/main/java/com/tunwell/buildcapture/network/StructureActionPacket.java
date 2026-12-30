@@ -38,7 +38,8 @@ public final class StructureActionPacket {
         SURVEY,
         UNPLACE,
         HISTORY,
-        RESTORE
+        RESTORE,
+        RENAME
     }
 
     private final Action action;
@@ -85,6 +86,10 @@ public final class StructureActionPacket {
         return new StructureActionPacket(Action.RESTORE, id, null, 0, token);
     }
 
+    public static StructureActionPacket rename(String id, String destination) {
+        return new StructureActionPacket(Action.RENAME, id, null, 0, destination);
+    }
+
     public static StructureActionPacket delete(String id) {
         return new StructureActionPacket(Action.DELETE, id);
     }
@@ -96,7 +101,9 @@ public final class StructureActionPacket {
     public static void encode(StructureActionPacket message, PacketBuffer buffer) {
         buffer.writeByte(message.action.ordinal());
         buffer.writeUtf(message.id == null ? "" : message.id, 256);
-        if (message.action == Action.RESTORE) {
+        if (message.action == Action.RENAME) {
+            buffer.writeUtf(message.token, 256);
+        } else if (message.action == Action.RESTORE) {
             buffer.writeUtf(message.token, 20);
         } else if (message.placement != null) {
             PlacementRequest request = message.placement;
@@ -149,6 +156,7 @@ public final class StructureActionPacket {
             return new StructureActionPacket(action, id, request, serial, "");
         }
         if (action == Action.RESTORE) return restore(id, buffer.readUtf(20));
+        if (action == Action.RENAME) return rename(id, buffer.readUtf(256));
         return new StructureActionPacket(action, id.isEmpty() ? null : id);
     }
 
@@ -196,6 +204,9 @@ public final class StructureActionPacket {
                     break;
                 case DELETE:
                     StructureActions.delete(player, parsed);
+                    break;
+                case RENAME:
+                    CaptureCommand.rename(player, parsed, ResourceLocation.tryParse(token));
                     break;
                 case UNDO:
                     StructureActions.undo(player);

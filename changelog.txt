@@ -1,6 +1,30 @@
 Build Capture changelog
 =======================
 
+1.4.0-beta.1
+------------
+
+- Add local favorites, recursive namespace/folder browsing and persistent
+  name/date/file-size sorting in both browser views. Metadata is separate from
+  structure NBT and isolated between multiplayer server addresses.
+- Rename or move captures from the browser or /capture rename <old> <new>.
+  Preserve each copy byte-for-byte, back up before moving, refuse occupied
+  destinations and roll back earlier moves if a later file operation fails.
+  Backups stay under the old name; rename in reverse to move back.
+- Keep multiple placement undo steps, newest first: up to 10 edits by default,
+  sharing the existing 150,000-block budget instead of multiplying it. Configure
+  capture.undoMaxEdits (1-32); /capture unplace clear forgets history safely.
+- Preserve the history on conflicts, invalid/unchanged pastes and dimension
+  mismatches. Refuse undo in unloaded areas. An explicitly accepted over-limit
+  paste clears all placement history. File undo remains a separate single step.
+- Reject linked child paths in managed storage and bound catalog packet counts
+  (4096 visible structures, with a warning for larger catalogs). Coalesce catalog
+  refreshes without losing changes made while a scan is in progress.
+- Release pending catalog reservations on server stop; an old world's queued
+  scans cannot block a newly connected player with the same UUID.
+- Add reusable, isolated client workflow checks alongside the expanded unit and
+  Forge server suites. Network protocol 13: update server and modded clients together.
+
 1.4.0-alpha.5
 -------------
 

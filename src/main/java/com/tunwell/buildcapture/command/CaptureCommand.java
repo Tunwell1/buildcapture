@@ -13,12 +13,14 @@ import com.tunwell.buildcapture.capture.StructureHistory;
 import com.tunwell.buildcapture.capture.StructureActions;
 import com.tunwell.buildcapture.capture.StructureCatalog;
 import com.tunwell.buildcapture.capture.StructureLibrary;
+import com.tunwell.buildcapture.capture.StructureRenamer;
 import com.tunwell.buildcapture.config.BuildCaptureConfig;
 import com.tunwell.buildcapture.core.TileGrid;
 import com.tunwell.buildcapture.network.CaptureBoxPacket;
 import com.tunwell.buildcapture.network.CaptureCommandPacket;
 import com.tunwell.buildcapture.network.ModNetwork;
 import com.tunwell.buildcapture.network.OpenGuiPacket;
+import com.tunwell.buildcapture.network.StructureRenamedPacket;
 import com.tunwell.buildcapture.template.TemplateExport;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -139,7 +141,18 @@ public final class CaptureCommand {
                                 .executes(context -> info(context.getSource(),
                                         StringArgumentType.getString(context, "name")))))
                 .then(Commands.literal("unplace")
-                        .executes(context -> unplace(context.getSource().getPlayerOrException())))
+                        .executes(context -> unplace(context.getSource().getPlayerOrException()))
+                        .then(Commands.literal("clear").executes(context -> {
+                            int count = PlacementUndo.clear(context.getSource().getPlayerOrException());
+                            context.getSource().sendSuccess(Messages.forSource(context.getSource(),
+                                    "buildcapture.capture.unplace.cleared", count), false);
+                            return count;
+                        })))
+                .then(Commands.literal("rename")
+                        .then(Commands.argument("names", StringArgumentType.greedyString())
+                                .suggests(CaptureCommand::suggestIds)
+                                .executes(context -> renameNamed(context.getSource(),
+                                        StringArgumentType.getString(context, "names")))))
                 .then(Commands.literal("history")
                         .then(Commands.argument("name", StringArgumentType.greedyString())
                                 .suggests(CaptureCommand::suggestIds)
@@ -529,7 +542,36 @@ public final class CaptureCommand {
             source.sendFailure(Messages.forSource(source, key));
             return 0;
         }
-        source.sendSuccess(Messages.forSource(source, key), false);
+        source.sendSuccess(Messages.forSource(source, key, PlacementUndo.depth(player)), false);
+        return 1;
+    }
+
+    private static int renameNamed(CommandSource source, String raw) throws CommandSyntaxException {
+        String[] names = raw.trim().split("\\s+");
+        if (names.length != 2) {
+            source.sendFailure(Messages.forSource(source, "buildcapture.capture.rename.usage"));
+            return 0;
+        }
+        return rename(source.getPlayerOrException(), parseId(names[0]), parseId(names[1]));
+    }
+
+    public static int rename(ServerPlayerEntity player, @Nullable ResourceLocation from,
+                              @Nullable ResourceLocation to) {
+        StructureRenamer.Status status = StructureRenamer.rename(player.getServer(), from, to);
+        CommandSource source = player.createCommandSourceStack();
+        String key = "buildcapture.capture.rename." + status.name().toLowerCase(Locale.ROOT);
+        if (status != StructureRenamer.Status.RENAMED) {
+            source.sendFailure(Messages.forSource(source, key, from, to));
+            return 0;
+        }
+        source.sendSuccess(Messages.forSource(source, key, from, to), false);
+        for (ServerPlayerEntity viewer : player.getServer().getPlayerList().getPlayers()) {
+            if (viewer.hasPermissions(2) && ModNetwork.CHANNEL.isRemotePresent(viewer.connection.connection)) {
+                ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> viewer),
+                        new StructureRenamedPacket(from.toString(), to.toString()));
+                StructureActions.sendList(viewer);
+            }
+        }
         return 1;
     }
 

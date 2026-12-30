@@ -229,15 +229,209 @@ public final class ServerProbe {
             checkUndo("retry after unlocking library", alice, id, 1, 2);
         }
         history();
+        renames();
+        PlacementUndo.clear(alice);
         placements();
+        PlacementUndo.clear(alice);
         palette();
+        PlacementUndo.clear(alice);
         mirrors();
+        PlacementUndo.clear(alice);
         safePlacement();
+        PlacementUndo.clear(alice);
         tiledPlacement();
         materials();
+        multiUndo();
+        packets();
         try (java.util.stream.Stream<Path> files = Files.walk(Paths.get("."))) {
             check(files.noneMatch(p -> p.getFileName().toString().matches("(restore|undo)-.*\\.tmp")),
                     "transaction temp files cleaned");
+        }
+    }
+
+    private void renames() throws Exception {
+        ResourceLocation from = id("rename_source"), to = id("organized/castle/tower"), other = id("rename_library");
+        save(alice, from, 2);
+        save(bob, other, 7);
+        Files.copy(lib(other), lib(from), StandardCopyOption.REPLACE_EXISTING);
+        byte[] originalWorld = Files.readAllBytes(data(from)), originalLibrary = Files.readAllBytes(lib(from));
+        check(command(alice, "rename " + from + " " + to) == 1
+                && !Files.exists(data(from)) && !Files.exists(lib(from))
+                && Arrays.equals(originalWorld, Files.readAllBytes(data(to)))
+                && Arrays.equals(originalLibrary, Files.readAllBytes(lib(to))),
+                "rename preserves different world and library copies byte-for-byte in new folders");
+        check(TemplateExport.load(server, to).getSize().getX() == 2
+                && StructureLibrary.load(server, to).getSize().getX() == 7
+                && TemplateExport.load(server, from) == null, "rename refreshes both cache keys with world precedence");
+        check(!CaptureBackups.versions(server, from, false).isEmpty()
+                && !CaptureBackups.versions(server, from, true).isEmpty(), "rename retains backups under the old id");
+        check(command(bob, "undo") == 1 && width(data(to)) == 2 && width(lib(to)) == 7,
+                "another player's independent file undo cannot affect the renamed pair");
+        save(alice, from, 3);
+        byte[] occupied = Files.readAllBytes(data(to));
+        check(command(alice, "rename " + from + " " + to) == 0 && width(data(from)) == 3
+                && Arrays.equals(occupied, Files.readAllBytes(data(to))), "rename refuses an existing destination without changing either name");
+        check(command(alice, "rename " + from + " " + from) == 0
+                && command(alice, "rename " + from + " buildcapture:../escape") == 0
+                && command(alice, "rename " + id("missing") + " " + id("unused")) == 0,
+                "rename rejects unchanged names, traversal and missing sources");
+        try {
+            server.getCommands().getDispatcher().execute("capture rename " + from + " " + id("forbidden"),
+                    bob.createCommandSourceStack().withPermission(0));
+            check(false, "rename requires operator permission");
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException expected) {
+            check(width(data(from)) == 3 && !Files.exists(data(id("forbidden"))), "rename requires operator permission");
+        }
+
+        ResourceLocation onlyLibrary = id("rename_library_only"), movedLibrary = id("organized/library_only");
+        save(alice, onlyLibrary, 4);
+        Files.delete(data(onlyLibrary));
+        TemplateExport.forget(server, onlyLibrary);
+        check(command(alice, "rename " + onlyLibrary + " " + movedLibrary) == 1
+                && !Files.exists(data(movedLibrary)) && width(lib(movedLibrary)) == 4
+                && StructureActions.place(alice, movedLibrary, 0, target.above(50), true) == StructureActions.PlaceStatus.PLACED,
+                "library-only rename does not invent a world copy and places immediately");
+
+        ResourceLocation onlyWorld = id("rename_world_only"), movedWorld = id("organized/world_only");
+        save(alice, onlyWorld, 5);
+        Files.delete(lib(onlyWorld));
+        check(command(alice, "rename " + onlyWorld + " " + movedWorld) == 1
+                && width(data(movedWorld)) == 5 && !Files.exists(lib(movedWorld))
+                && TemplateExport.load(server, movedWorld).getSize().getX() == 5,
+                "world-only rename remains immediately loadable before datapack reload");
+
+        String configuredLibrary = BuildCaptureConfig.CAPTURE_LIBRARY_DIR.get();
+        try {
+            BuildCaptureConfig.CAPTURE_LIBRARY_DIR.set("");
+            ResourceLocation disabled = id("disabled_library");
+            CaptureSelection.setBounds(alice, start, start.east());
+            check(command(alice, "save " + disabled) == 1
+                    && command(alice, "rename " + disabled + " " + id("organized/disabled_library")) == 1
+                    && TemplateExport.load(server, id("organized/disabled_library")).getSize().getX() == 2,
+                    "rename works with the shared library disabled");
+            BuildCaptureConfig.CAPTURE_LIBRARY_DIR.set(CaptureExporter.datapackDir(server).toAbsolutePath().toString());
+            ResourceLocation alias = id("aliased_library"), movedAlias = id("organized/aliased_library");
+            save(alice, alias, 3);
+            check(data(alias).equals(lib(alias)) && command(alice, "rename " + alias + " " + movedAlias) == 1
+                    && width(data(movedAlias)) == 3 && !Files.exists(data(alias)),
+                    "rename deduplicates world/library paths that refer to the same storage");
+        } finally {
+            BuildCaptureConfig.CAPTURE_LIBRARY_DIR.set(configuredLibrary);
+        }
+
+        ResourceLocation rollback = id("rename_rollback"), rolled = id("organized/rollback");
+        save(alice, rollback, 6);
+        // Deterministic second-write failure: a file occupies the new library folder.
+        ResourceLocation blocked = id("blocked_folder/tower");
+        Path blockedParent = lib(blocked).getParent();
+        Files.createDirectories(blockedParent.getParent());
+        Files.write(blockedParent, new byte[]{7});
+        check(command(alice, "rename " + rollback + " " + blocked) == 0
+                && width(data(rollback)) == 6 && width(lib(rollback)) == 6
+                && !Files.exists(data(blocked)), "rename rolls back the world move if the library move fails");
+        Files.delete(blockedParent);
+        check(command(alice, "rename " + rollback + " " + blocked) == 1
+                && width(data(blocked)) == 6 && width(lib(blocked)) == 6, "rename can be retried after fixing the destination");
+
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            save(alice, rollback, 6);
+            OpenOption preventDelete = (OpenOption) Class.forName("com.sun.nio.file.ExtendedOpenOption")
+                    .getField("NOSHARE_DELETE").get(null);
+            try (FileChannel lock = FileChannel.open(lib(rollback), StandardOpenOption.READ, preventDelete)) {
+                check(command(alice, "rename " + rollback + " " + rolled) == 0
+                        && width(data(rollback)) == 6 && width(lib(rollback)) == 6
+                        && !Files.exists(data(rolled)), "locked library rename rolls back the already moved world file");
+            }
+        }
+    }
+
+    private void multiUndo() throws Exception {
+        PlacementUndo.clear(alice);
+        PlacementUndo.clear(bob);
+        ResourceLocation id = id("undo_steps");
+        save(alice, id, 1);
+        BlockPos at = target.above(60);
+        world.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+        for (Block material : new Block[]{Blocks.GOLD_BLOCK, Blocks.DIAMOND_BLOCK, Blocks.EMERALD_BLOCK}) {
+            check(StructureActions.place(alice, id, 0, at, true, Collections.singletonMap(Blocks.GOLD_BLOCK, material))
+                    == StructureActions.PlaceStatus.PLACED, "append undo step: " + material);
+        }
+        check(PlacementUndo.depth(alice) == 3 && PlacementUndo.depth(bob) == 0, "three undo steps isolated per player");
+        world.setBlockAndUpdate(at, Blocks.BRICKS.defaultBlockState());
+        check(PlacementUndo.undo(alice) == PlacementUndo.Status.CONFLICT && PlacementUndo.depth(alice) == 3,
+                "conflict preserves the entire multi-level history");
+        world.setBlockAndUpdate(at, Blocks.EMERALD_BLOCK.defaultBlockState());
+        for (Block material : new Block[]{Blocks.DIAMOND_BLOCK, Blocks.GOLD_BLOCK, Blocks.AIR}) {
+            check(PlacementUndo.undo(alice) == PlacementUndo.Status.RESTORED && world.getBlockState(at).is(material),
+                    "overlapping edits undo newest first: " + material);
+        }
+        check(PlacementUndo.depth(alice) == 0 && PlacementUndo.undo(alice) == PlacementUndo.Status.NOTHING,
+                "history is exhausted only after every retained step");
+
+        int oldDepth = BuildCaptureConfig.CAPTURE_UNDO_MAX_EDITS.get();
+        try {
+            BuildCaptureConfig.CAPTURE_UNDO_MAX_EDITS.set(3);
+            for (int i = 0; i < 4; i++) StructureActions.place(alice, id, 0, at.east(i + 10), true);
+            check(PlacementUndo.depth(alice) == 3, "configured step limit evicts only the oldest edit");
+            for (int i = 0; i < 3; i++) PlacementUndo.undo(alice);
+            check(world.getBlockState(at.east(10)).is(Blocks.GOLD_BLOCK)
+                    && world.getBlockState(at.east(11)).isAir() && !PlacementUndo.available(alice),
+                    "eviction never changes terrain, later retained edits still undo");
+            BuildCaptureConfig.CAPTURE_UNDO_MAX_EDITS.set(32);
+            for (int i = 0; i < 9; i++) StructureActions.place(alice, id, 0, at.south(i + 10), true);
+            check(PlacementUndo.depth(alice) == 8, "all undo steps share the eight-block probe budget");
+            check(command(alice, "unplace clear") == 8 && !PlacementUndo.available(alice)
+                    && world.getBlockState(at.south(18)).is(Blocks.GOLD_BLOCK), "clear drops history without changing the world");
+        } finally {
+            BuildCaptureConfig.CAPTURE_UNDO_MAX_EDITS.set(oldDepth);
+        }
+
+        StructureActions.place(alice, id, 0, at, true);
+        StructureActions.place(bob, id, 0, at, true, Collections.singletonMap(Blocks.GOLD_BLOCK, Blocks.DIAMOND_BLOCK));
+        check(PlacementUndo.undo(alice) == PlacementUndo.Status.CONFLICT
+                && PlacementUndo.undo(bob) == PlacementUndo.Status.RESTORED
+                && PlacementUndo.undo(alice) == PlacementUndo.Status.RESTORED && world.getBlockState(at).isAir(),
+                "interleaved player edits cannot overwrite each other but can unwind in order");
+
+        StructureActions.place(alice, id, 0, at, true);
+        FakePlayer netherAlice = new FakePlayer(server.getLevel(net.minecraft.world.World.NETHER), alice.getGameProfile());
+        check(PlacementUndo.undo(netherAlice) == PlacementUndo.Status.DIMENSION && PlacementUndo.depth(alice) == 1,
+                "wrong dimension does not consume the latest undo");
+        PlacementUndo.logout(new net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent(alice));
+        check(PlacementUndo.depth(alice) == 0 && world.getBlockState(at).is(Blocks.GOLD_BLOCK), "logout releases the complete terrain history");
+    }
+
+    private void packets() {
+        net.minecraft.network.PacketBuffer buffer = new net.minecraft.network.PacketBuffer(io.netty.buffer.Unpooled.buffer());
+        net.minecraft.network.PacketBuffer encoded = new net.minecraft.network.PacketBuffer(io.netty.buffer.Unpooled.buffer());
+        try {
+            com.tunwell.buildcapture.network.StructureActionPacket.encode(
+                    com.tunwell.buildcapture.network.StructureActionPacket.rename("buildcapture:old", "buildcapture:folder/new"), buffer);
+            com.tunwell.buildcapture.network.StructureActionPacket decoded =
+                    com.tunwell.buildcapture.network.StructureActionPacket.decode(buffer);
+            com.tunwell.buildcapture.network.StructureActionPacket.encode(decoded, encoded);
+            buffer.readerIndex(0);
+            check(io.netty.buffer.ByteBufUtil.equals(buffer, encoded), "rename packet round-trip preserves both bounded ids");
+            buffer.clear(); encoded.clear();
+            com.tunwell.buildcapture.network.StructureListPacket list = new com.tunwell.buildcapture.network.StructureListPacket(
+                    Collections.singletonList(new StructureCatalog.Entry(id("packet"), true, true, new BlockPos(2, 3, 4), 1024, 123456789)),
+                    "library", true, 7, 1);
+            com.tunwell.buildcapture.network.StructureListPacket.encode(list, buffer);
+            com.tunwell.buildcapture.network.StructureListPacket.encode(
+                    com.tunwell.buildcapture.network.StructureListPacket.decode(buffer), encoded);
+            buffer.readerIndex(0);
+            check(io.netty.buffer.ByteBufUtil.equals(buffer, encoded), "catalog packet round-trip includes undo depth and timestamps");
+            for (int count : new int[]{-1, 4097, Integer.MAX_VALUE}) {
+                buffer.clear(); buffer.writeVarInt(count);
+                try {
+                    com.tunwell.buildcapture.network.StructureListPacket.decode(buffer);
+                    check(false, "reject invalid catalog count " + count);
+                } catch (IllegalArgumentException expected) {
+                    check(true, "reject invalid catalog count " + count);
+                }
+            }
+        } finally {
+            buffer.release(); encoded.release();
         }
     }
 

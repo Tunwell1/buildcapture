@@ -4,6 +4,7 @@ import com.mojang.blaze3d.matrix.MatrixStack;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.tunwell.buildcapture.capture.PlacementMode;
 import com.tunwell.buildcapture.capture.StructureCatalog;
+import com.tunwell.buildcapture.core.LibraryView;
 import com.tunwell.buildcapture.network.ModNetwork;
 import com.tunwell.buildcapture.network.StructureActionPacket;
 import net.minecraft.block.Block;
@@ -53,7 +54,7 @@ public final class CaptureScreen extends Screen {
 
     private final List<StructureCatalog.Entry> rows = new ArrayList<>();
     private final Map<Block, Block> changes = new HashMap<>();
-    private static boolean grid = true;
+    private boolean grid = true;
     private int columns;
     private int cellHeight;
     private Button paletteButton;
@@ -68,6 +69,10 @@ public final class CaptureScreen extends Screen {
     private Button undoButton;
     private Button unplaceButton;
     private Button historyButton;
+    private Button favoriteButton;
+    private Button renameButton;
+    private Button browseFolderButton;
+    private Button sortButton;
     private PlacementMode mode = PlacementMode.INCLUDE_AIR;
 
     private int left;
@@ -83,6 +88,7 @@ public final class CaptureScreen extends Screen {
     private String filter = "";
     private int scroll;
     private int appliedVersion = -1;
+    @Nullable private String pendingRenamedSelection;
     private boolean requested;
     @Nullable
     private String selectedId;
@@ -104,6 +110,8 @@ public final class CaptureScreen extends Screen {
 
     @Override
     protected void init() {
+        BrowserPreferences.activate();
+        grid = BrowserPreferences.grid;
         panelWidth = Math.min(this.width - 8, PANEL_WIDTH);
         panelHeight = Math.min(this.height - 8, PANEL_HEIGHT);
         left = (this.width - panelWidth) / 2;
@@ -112,7 +120,7 @@ public final class CaptureScreen extends Screen {
         int inner = panelWidth - 16;
         listLeft = left + 8;
         listWidth = inner;
-        listTop = top + 40;
+        listTop = top + 60;
 
         int statusY = top + panelHeight - 14;
         int bottom2 = statusY - 4 - 18;
@@ -137,11 +145,32 @@ public final class CaptureScreen extends Screen {
 
         addButton(new Button(listLeft + searchWidth + 6, top + 18, 54, 18, viewLabel(), button -> {
             grid = !grid;
+            BrowserPreferences.grid = grid;
+            BrowserPreferences.save();
             layoutEntries();
             scroll = Math.max(0, rows.indexOf(selected()) / columns);
             clampScroll();
             button.setMessage(viewLabel());
         }));
+
+        favoriteButton = addButton(new Button(listLeft, top + 38, 24, 18,
+                new StringTextComponent("☆"), button -> toggleFavorite()));
+        addButton(new Button(listLeft + 28, top + 38, 78, 18, favoritesLabel(), button -> {
+            BrowserPreferences.favoritesOnly = !BrowserPreferences.favoritesOnly;
+            BrowserPreferences.save();
+            button.setMessage(favoritesLabel());
+            scroll = 0;
+            rebuild();
+        }));
+        sortButton = addButton(new Button(listLeft + 110, top + 38, 94, 18, sortLabel(), button -> {
+            BrowserPreferences.sort = BrowserPreferences.sort.next();
+            BrowserPreferences.save();
+            button.setMessage(sortLabel());
+            scroll = 0;
+            rebuild();
+        }));
+        browseFolderButton = addButton(new Button(listLeft + 208, top + 38, inner - 208, 18,
+                folderLabel(), button -> minecraft.setScreen(new LibraryFolderScreen(this))));
         addButton(new Button(listLeft + searchWidth + 64, top + 18, 70, 18,
                 new TranslationTextComponent("buildcapture.capture.gui.refresh"),
                 button -> {
@@ -177,18 +206,22 @@ public final class CaptureScreen extends Screen {
                     if (selectedId != null) minecraft.setScreen(new PaletteScreen(this, selectedId, changes));
                 }));
 
-        int third = (inner - 8) / 3;
-        historyButton = addButton(new Button(listLeft, middle, third, 18,
+        historyButton = addButton(new Button(listLeft, middle, buttonWidth, 18,
                 new TranslationTextComponent("buildcapture.capture.gui.history"), button -> {
             if (selectedId != null) {
                 ModNetwork.CHANNEL.sendToServer(StructureActionPacket.history(selectedId));
             }
         }));
-        undoButton = addButton(new Button(listLeft + third + 4, middle, third, 18,
+        renameButton = addButton(new Button(listLeft + buttonWidth + 4, middle, buttonWidth, 18,
+                new TranslationTextComponent(buttonWidth < 90 ? "buildcapture.browser.rename_short"
+                        : "buildcapture.browser.rename"), button -> {
+            if (selectedId != null) minecraft.setScreen(new RenameStructureScreen(this, selectedId));
+        }));
+        undoButton = addButton(new Button(listLeft + (buttonWidth + 4) * 2, middle, buttonWidth, 18,
                 new TranslationTextComponent("buildcapture.capture.gui.undo"),
                 button -> ModNetwork.CHANNEL.sendToServer(StructureActionPacket.undo())));
-        unplaceButton = addButton(new Button(listLeft + (third + 4) * 2, middle, third, 18,
-                new TranslationTextComponent("buildcapture.capture.gui.unplace"),
+        unplaceButton = addButton(new Button(listLeft + (buttonWidth + 4) * 3, middle, buttonWidth, 18,
+                new TranslationTextComponent("buildcapture.browser.undo", ClientStructureList.undoDepth()),
                 button -> ModNetwork.CHANNEL.sendToServer(StructureActionPacket.unplace())));
 
         int closeWidth = 54;
@@ -196,7 +229,8 @@ public final class CaptureScreen extends Screen {
                 new TranslationTextComponent("buildcapture.capture.gui.import"),
                 button -> ImportUploader.openFileDialog()));
         folderButton = addButton(new Button(listLeft + 76, bottom2, inner - 72 - 60 - closeWidth - 12, 18,
-                new TranslationTextComponent("buildcapture.capture.gui.folder"),
+                new TranslationTextComponent(panelWidth < 400 ? "buildcapture.browser.open_folder_short"
+                        : "buildcapture.capture.gui.folder"),
                 button -> openFolder()));
         deleteButton = addButton(new Button(listLeft + inner - closeWidth - 64, bottom2, 60, 18,
                 new TranslationTextComponent("buildcapture.capture.gui.delete"), button -> deleteSelected()));
@@ -221,6 +255,61 @@ public final class CaptureScreen extends Screen {
 
     private ITextComponent viewLabel() {
         return new TranslationTextComponent(grid ? "buildcapture.capture.gui.list_view" : "buildcapture.capture.gui.grid_view");
+    }
+
+    private ITextComponent favoritesLabel() {
+        return new TranslationTextComponent(BrowserPreferences.favoritesOnly
+                ? "buildcapture.browser.favorites" : "buildcapture.browser.all");
+    }
+
+    private ITextComponent sortLabel() {
+        return new TranslationTextComponent("buildcapture.browser.sort." + BrowserPreferences.sort.name().toLowerCase(Locale.ROOT));
+    }
+
+    private ITextComponent folderLabel() {
+        String folder = BrowserPreferences.folder;
+        return folder.isEmpty() ? new TranslationTextComponent("buildcapture.browser.folders")
+                : new StringTextComponent(font.plainSubstrByWidth(folder, Math.max(20, listWidth - 220)));
+    }
+
+    void chooseFolder(String folder) {
+        BrowserPreferences.folder = folder;
+        BrowserPreferences.save();
+        scroll = 0;
+    }
+
+    private void toggleFavorite() {
+        if (selectedId == null) return;
+        if (!BrowserPreferences.favorites.remove(selectedId)) {
+            if (BrowserPreferences.favorites.size() >= 4096) return;
+            BrowserPreferences.favorites.add(selectedId);
+        }
+        BrowserPreferences.save();
+        rebuild();
+    }
+
+    public static void renamed(String from, String to) {
+        BrowserPreferences.activate();
+        if (BrowserPreferences.favorites.remove(from)) {
+            BrowserPreferences.favorites.add(to);
+            BrowserPreferences.save();
+        }
+        if (from.equals(PlacementPreview.id())) PlacementPreview.stop();
+        Thumbnails.clear();
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof CaptureScreen) {
+            CaptureScreen screen = (CaptureScreen) mc.screen;
+            if (from.equals(screen.selectedId)) {
+                screen.pendingRenamedSelection = to;
+                screen.selectedId = null;
+                screen.changes.clear();
+                screen.paletteButton.setMessage(screen.paletteLabel());
+                screen.filter = "";
+                screen.searchField.setValue("");
+                screen.chooseFolder("");
+                screen.browseFolderButton.setMessage(screen.folderLabel());
+            }
+        }
     }
 
     private ITextComponent paletteLabel() {
@@ -253,6 +342,10 @@ public final class CaptureScreen extends Screen {
         if (appliedVersion != ClientStructureList.version()) {
             appliedVersion = ClientStructureList.version();
             folderButton.active = isLibraryDirectory(ClientStructureList.libraryPath());
+            if (pendingRenamedSelection != null) {
+                selectedId = pendingRenamedSelection;
+                pendingRenamedSelection = null;
+            }
             rebuild();
         }
         if (grid) {
@@ -275,6 +368,11 @@ public final class CaptureScreen extends Screen {
         historyButton.active = entry != null;
         undoButton.active = ClientStructureList.canUndo();
         unplaceButton.active = ClientStructureList.canUnplace();
+        unplaceButton.setMessage(new TranslationTextComponent("buildcapture.browser.undo", ClientStructureList.undoDepth()));
+        renameButton.active = entry != null;
+        favoriteButton.active = entry != null;
+        favoriteButton.setMessage(new StringTextComponent(selectedId != null
+                && BrowserPreferences.favorites.contains(selectedId) ? "★" : "☆"));
     }
 
     private static boolean isLibraryDirectory(String path) {
@@ -291,13 +389,8 @@ public final class CaptureScreen extends Screen {
 
     private void rebuild() {
         rows.clear();
-        String needle = filter.trim().toLowerCase(Locale.ROOT);
-        for (StructureCatalog.Entry entry : ClientStructureList.entries()) {
-            if (needle.isEmpty()
-                    || entry.id().toString().toLowerCase(Locale.ROOT).contains(needle)) {
-                rows.add(entry);
-            }
-        }
+        rows.addAll(LibraryView.filter(ClientStructureList.entries(), filter, BrowserPreferences.folder,
+                BrowserPreferences.favorites, BrowserPreferences.favoritesOnly, BrowserPreferences.sort));
         if (selectedId != null && selected() == null) {
             selectedId = null;
             changes.clear();
@@ -411,6 +504,15 @@ public final class CaptureScreen extends Screen {
                 listLeft, top + panelHeight - 13.0F, TEXT_DIM);
 
         super.render(matrixStack, mouseX, mouseY, partialTicks);
+        if (favoriteButton.isHovered()) {
+            renderTooltip(matrixStack, new TranslationTextComponent("buildcapture.browser.favorite_hint"), mouseX, mouseY);
+        } else if (browseFolderButton.isHovered()) {
+            renderTooltip(matrixStack, new TranslationTextComponent("buildcapture.browser.folder_hint"), mouseX, mouseY);
+        } else if (sortButton.isHovered()) {
+            renderTooltip(matrixStack, new TranslationTextComponent("buildcapture.browser.sort_hint"), mouseX, mouseY);
+        } else if (renameButton.isHovered()) {
+            renderTooltip(matrixStack, new TranslationTextComponent("buildcapture.browser.rename_title"), mouseX, mouseY);
+        }
         int hovered = entryAt(mouseX, mouseY);
         if (grid && hovered >= 0) {
             StructureCatalog.Entry entry = rows.get(hovered);
@@ -448,6 +550,7 @@ public final class CaptureScreen extends Screen {
             }
             int dot = entry.inWorld() && entry.inLibrary() ? 0xFF4CC38A : entry.inWorld() ? 0xFF5AA9E6 : 0xFFE0C341;
             fill(stack, x + 4, y + 4, x + 8, y + 8, dot);
+            if (BrowserPreferences.favorites.contains(id)) font.drawShadow(stack, "★", x + w - 12, y + 3, 0xFFD75E);
             String name = entry.id().getNamespace().equals("buildcapture") ? entry.id().getPath() : id;
             drawCenteredString(stack, font, font.plainSubstrByWidth(name, w - 6), center, y + h - 21, selected ? 0x5DE8FF : TEXT);
             BlockPos size = entry.size();
@@ -488,7 +591,7 @@ public final class CaptureScreen extends Screen {
                     : new TranslationTextComponent("buildcapture.capture.gui.unreadable")
                             .getString();
             int metaWidth = this.font.width(meta);
-            String id = this.font.plainSubstrByWidth(entry.id().toString(),
+            String id = this.font.plainSubstrByWidth((BrowserPreferences.favorites.contains(entry.name()) ? "★ " : "") + entry.id(),
                     Math.max(24, listWidth - metaWidth - 26));
             this.font.drawShadow(matrixStack, id, listLeft + 12.0F, rowY + 5.0F, TEXT);
             this.font.drawShadow(matrixStack, meta,
@@ -501,6 +604,10 @@ public final class CaptureScreen extends Screen {
     }
 
     private String statusText() {
+        if (ClientStructureList.total() > ClientStructureList.entries().size()) {
+            return new TranslationTextComponent("buildcapture.browser.truncated", ClientStructureList.entries().size(),
+                    ClientStructureList.total()).getString();
+        }
         double progress = ImportUploader.progress();
         if (progress >= 0.0D) {
             return new TranslationTextComponent("buildcapture.capture.gui.uploading",

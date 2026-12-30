@@ -25,6 +25,9 @@ import net.minecraft.world.gen.feature.template.PlacementSettings;
 import net.minecraft.world.gen.feature.template.Template;
 import net.minecraft.world.server.ServerWorld;
 import net.minecraftforge.fml.network.PacketDistributor;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.server.FMLServerStoppedEvent;
 
 import javax.annotation.Nullable;
 import java.nio.file.Files;
@@ -43,6 +46,7 @@ import java.util.concurrent.Executors;
  * position and deletes one. Keeping this out of the packet class lets the
  * command layer reuse the same checks.
  */
+@Mod.EventBusSubscriber(modid = BuildCapture.MOD_ID)
 public final class StructureActions {
     public static final double MAX_PLACE_DISTANCE = 256.0D;
 
@@ -66,8 +70,9 @@ public final class StructureActions {
         thread.setDaemon(true);
         return thread;
     });
-    private static final Set<UUID> SCAN_QUEUED = ConcurrentHashMap.newKeySet();
-    private static final Set<UUID> THUMBNAIL_QUEUED = ConcurrentHashMap.newKeySet();
+    private static final Map<UUID, ServerPlayerEntity> SCAN_QUEUED = new ConcurrentHashMap<>();
+    private static final Set<UUID> SCAN_AGAIN = ConcurrentHashMap.newKeySet();
+    private static final Map<UUID, ServerPlayerEntity> THUMBNAIL_QUEUED = new ConcurrentHashMap<>();
 
     private StructureActions() {
     }
@@ -75,7 +80,8 @@ public final class StructureActions {
     public static void sendThumbnail(ServerPlayerEntity player, @Nullable ResourceLocation id, int request) {
         MinecraftServer server = player.getServer();
         UUID uuid = player.getUUID();
-        if (server == null || id == null || !CaptureExporter.isSafeId(id) || !THUMBNAIL_QUEUED.add(uuid)) return;
+        if (server == null || id == null || !CaptureExporter.isSafeId(id)
+                || THUMBNAIL_QUEUED.putIfAbsent(uuid, player) != null) return;
         SCAN_EXECUTOR.execute(() -> {
             int[] pixels;
             try {
@@ -84,8 +90,9 @@ public final class StructureActions {
                 BuildCapture.LOGGER.debug("No thumbnail for {}", id, ex);
                 pixels = new int[0];
             } finally {
-                THUMBNAIL_QUEUED.remove(uuid);
+                THUMBNAIL_QUEUED.remove(uuid, player);
             }
+            if (!server.isRunning()) return;
             ThumbnailPacket packet = new ThumbnailPacket(request, pixels);
             server.execute(() -> {
                 if (server.getPlayerList().getPlayer(uuid) == player && player.hasPermissions(2)) {
@@ -97,32 +104,53 @@ public final class StructureActions {
 
     public static void sendList(ServerPlayerEntity player) {
         MinecraftServer server = player.getServer();
-        if (server == null || !SCAN_QUEUED.add(player.getUUID())) {
+        if (server == null) return;
+        if (SCAN_QUEUED.putIfAbsent(player.getUUID(), player) != null) {
+            SCAN_AGAIN.add(player.getUUID());
             return;
         }
         UUID uuid = player.getUUID();
         SCAN_EXECUTOR.execute(() -> {
-            SCAN_QUEUED.remove(uuid);
             List<StructureCatalog.Entry> entries;
             try {
                 entries = StructureCatalog.scan(server);
             } catch (Exception exception) {
                 BuildCapture.LOGGER.warn("Failed to scan the structure catalog", exception);
+                if (SCAN_QUEUED.remove(uuid, player)) SCAN_AGAIN.remove(uuid);
                 return;
             }
             Path root = StructureLibrary.root();
             String libraryPath = root == null ? "" : root.toAbsolutePath().toString();
-            List<StructureCatalog.Entry> result = entries;
+            List<StructureCatalog.Entry> result = entries.subList(0, Math.min(entries.size(), StructureListPacket.MAX_ENTRIES));
+            if (!server.isRunning()) {
+                if (SCAN_QUEUED.remove(uuid, player)) SCAN_AGAIN.remove(uuid);
+                return;
+            }
             server.execute(() -> {
+                if (!SCAN_QUEUED.remove(uuid, player)) return;
+                boolean again = SCAN_AGAIN.remove(uuid);
                 ServerPlayerEntity current = server.getPlayerList().getPlayer(uuid);
-                if (current == null) {
+                if (current == null || !current.hasPermissions(2)) {
+                    return;
+                }
+                // A rename/save during a scan needs a fresh snapshot, not a stale
+                // reply that could resurrect the old name in the browser.
+                if (again || current != player) {
+                    sendList(current);
                     return;
                 }
                 ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> current),
                         new StructureListPacket(result, libraryPath,
-                                CaptureSelection.last(current) != null, PlacementUndo.available(current)));
+                                CaptureSelection.last(current) != null, PlacementUndo.depth(current), entries.size()));
             });
         });
+    }
+
+    @SubscribeEvent
+    public static void stopped(FMLServerStoppedEvent event) {
+        SCAN_QUEUED.clear();
+        SCAN_AGAIN.clear();
+        THUMBNAIL_QUEUED.clear();
     }
 
     /**

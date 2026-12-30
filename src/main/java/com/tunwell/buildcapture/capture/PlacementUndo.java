@@ -2,6 +2,7 @@ package com.tunwell.buildcapture.capture;
 
 import com.tunwell.buildcapture.BuildCapture;
 import com.tunwell.buildcapture.config.BuildCaptureConfig;
+import com.tunwell.buildcapture.core.UndoHistory;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
@@ -32,13 +33,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** One terrain edit per connected player. The processor sees the actual rotated
+/** Bounded terrain history per connected player. The processor sees the actual rotated
  * palette before vanilla writes its first block, including sparse templates. */
 @Mod.EventBusSubscriber(modid = BuildCapture.MOD_ID)
 public final class PlacementUndo extends BlockIgnoreStructureProcessor {
-    public enum Status { RESTORED, NOTHING, DIMENSION, CONFLICT }
+    public enum Status { RESTORED, NOTHING, DIMENSION, UNLOADED, CONFLICT }
 
-    private static final Map<UUID, PlacementUndo> LAST = new HashMap<>();
+    private static final Map<UUID, UndoHistory<PlacementUndo>> LAST = new HashMap<>();
     private static final ThreadLocal<PlacementUndo> ACTIVE = new ThreadLocal<>();
     private final RegistryKey<World> dimension;
     private final PlacementRequest request;
@@ -103,7 +104,8 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
         for (BlockSnapshot block : edit.before) {
             edit.after.add(BlockSnapshot.create(edit.dimension, world, block.getPos()));
         }
-        LAST.put(player.getUUID(), edit);
+        LAST.computeIfAbsent(player.getUUID(), uuid -> new UndoHistory<>(item -> item.before.size()))
+                .push(edit, BuildCaptureConfig.CAPTURE_UNDO_MAX_EDITS.get(), edit.limit);
         return StructureActions.PlaceStatus.PLACED;
     }
 
@@ -198,11 +200,23 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
     }
 
     public static boolean available(ServerPlayerEntity player) {
-        return LAST.containsKey(player.getUUID());
+        return depth(player) > 0;
+    }
+
+    public static int depth(ServerPlayerEntity player) {
+        UndoHistory<PlacementUndo> history = LAST.get(player.getUUID());
+        return history == null ? 0 : history.size();
+    }
+
+    public static int clear(ServerPlayerEntity player) {
+        int count = depth(player);
+        LAST.remove(player.getUUID());
+        return count;
     }
 
     public static Status undo(ServerPlayerEntity player) {
-        PlacementUndo edit = LAST.get(player.getUUID());
+        UndoHistory<PlacementUndo> history = LAST.get(player.getUUID());
+        PlacementUndo edit = history == null ? null : history.peek();
         if (edit == null) {
             return Status.NOTHING;
         }
@@ -211,6 +225,7 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
             return Status.DIMENSION;
         }
         for (BlockSnapshot expected : edit.after) {
+            if (!world.hasChunkAt(expected.getPos())) return Status.UNLOADED;
             if (!expected.equals(BlockSnapshot.create(edit.dimension, world, expected.getPos()))) {
                 return Status.CONFLICT;
             }
@@ -232,7 +247,8 @@ public final class PlacementUndo extends BlockIgnoreStructureProcessor {
                 old.restore(true, false);
             }
         }
-        LAST.remove(player.getUUID());
+        history.pop();
+        if (history.size() == 0) LAST.remove(player.getUUID());
         return Status.RESTORED;
     }
 
