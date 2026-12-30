@@ -26,3 +26,6 @@ forge*changelog.txt
 
 # agent scratch: worktrees, checkpoints, merge stubs
 .qoder/
+
+# Python release-check drivers
+__pycache__/

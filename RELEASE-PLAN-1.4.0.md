@@ -27,34 +27,40 @@ Local verification on Windows, 2026-12-30: **45 unit tests passed, 1 skipped**
 (symbolic-link creation requires privileges unavailable on this machine; the
 Windows junction test passed), **161 Forge server checks passed**, and the real
 client workflow passed, including reload while an old server's catalog request
-was deliberately held in the worker queue. The final artifact and commands are
-recorded in [RELEASE-1.4.0-beta.1.md](RELEASE-1.4.0-beta.1.md).
+was deliberately held in the worker queue. These suites also pass on RC.1.
+The current artifact, upgrade/network results and commands are recorded in
+[RELEASE-1.4.0-rc.1.md](RELEASE-1.4.0-rc.1.md); historical beta results remain in
+[RELEASE-1.4.0-beta.1.md](RELEASE-1.4.0-beta.1.md).
 
-## Before an RC / stable release
+## RC verification / before stable
 
-These are gates, not claims that beta.1 has completed them.
+RC.1 freezes beta.1 without new features. Results below distinguish completed
+local verification from outstanding stable-release gates; cutting a candidate
+does not imply independent feedback, alternate-platform coverage or publication.
 
-- [ ] Upgrade a backed-up real 1.3.0 world and an alpha.5 world. Verify existing
+- [x] Upgrade a backed-up real 1.3.0 world and an alpha.5 world. Verify existing
       captures and histories by byte comparison, and resume pinned blueprints.
-- [ ] Run a real dedicated server with at least two connected clients. Check
+- [x] Run a real dedicated server with at least two connected clients. Check
       concurrent edits, rename notifications, permission revocation, reconnect,
       dimension changes and unloading/reloading an undo area. Fake players do
       not substitute for this network test.
-- [ ] Confirm protocol-12 modded peers are rejected cleanly and players without
+- [x] Confirm protocol-12 modded peers are rejected cleanly and players without
       the client mod can still join and use their authorized commands.
-- [ ] Stress 64-copy / 262144-cell grids and near-limit previews and histories.
+- [x] Stress 64-copy / 262144-cell grids and near-limit previews and histories.
       Record hardware, heap, timing, server tick delay and client frame time;
       measure a large catalog rather than inferring speed from a successful build.
 - [ ] Exercise the minimum supported Forge/Java runtime and a current compatible
       Forge 1.16.5 version. Repeat server checks on Linux through CI.
+      Local RC checks cover Forge 36.2.42 with Java 8u181 and 8u504; another
+      Forge build and Linux CI status are not claimed by these local results.
 - [ ] Collect independent beta play-test feedback. Resolve every reproducible
       crash, data-loss/duplication bug and permission bypass with regression tests.
-- [ ] Produce `1.4.0-rc.1` without new features. Repeat checks against the final
+- [x] Produce `1.4.0-rc.1` without new features. Repeat checks against the final
       candidate; changes after verification require another verification pass.
 
 ## Publishing (requires author approval)
 
-- [ ] Update version, README, changelog, store text and final release notes.
+- [x] Update version, README, changelog, store text and final release notes.
 - [ ] Ensure `master` is committed and clean; CI passes for the exact commit.
 - [ ] Create stable tag and GitHub release; upload and re-download the JAR to
       verify its checksum. Mark it stable only after the gates above pass.
@@ -64,5 +70,5 @@ These are gates, not claims that beta.1 has completed them.
       protected CI secrets; never put credentials into commands, files or logs.
 
 The earlier alpha.5 CurseForge upload still needs its live status and changelog
-checked through an authenticated author session. No beta/stable publication is
+checked through an authenticated author session. No RC/stable publication is
 implied by a local build or this checklist.

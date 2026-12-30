@@ -1,6 +1,16 @@
 Build Capture changelog
 =======================
 
+1.4.0-rc.1
+----------
+
+- Freeze the beta.1 feature set for release-candidate testing; no new tools.
+- Add isolated dedicated-server/two-client acceptance checks, legacy-upgrade
+  probes, protocol compatibility checks and measured stress scenarios.
+- Network protocol remains 13. Structure NBT, backups and pinned blueprint
+  formats are unchanged. Back up worlds and structures before testing.
+- This is a release candidate, not a stable release or a publication record.
+
 1.4.0-beta.1
 ------------
 

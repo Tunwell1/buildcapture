@@ -14,7 +14,9 @@ group = mod_group_id
 // Keep its event subscriber out of normal classes, runs and release artifacts.
 def serverChecks = providers.gradleProperty('serverChecks').isPresent()
 def clientChecks = providers.gradleProperty('clientChecks').isPresent()
-if (serverChecks && clientChecks) throw new GradleException('Run server and client checks separately')
+def releaseChecks = providers.gradleProperty('releaseChecks').isPresent()
+if ([serverChecks, clientChecks, releaseChecks].count { it } > 1)
+    throw new GradleException('Run server, client and release checks separately')
 def checkDir = file('build/server-checks/run')
 if (serverChecks) {
     layout.buildDirectory.set(file('build/server-checks/classes-build'))
@@ -25,6 +27,11 @@ if (clientChecks) {
     layout.buildDirectory.set(file('build/client-checks/classes-build'))
     sourceSets.main.java.srcDir('src/clientTest/java')
     tasks.named('jar').configure { exclude '**/ClientProbe*.class' }
+}
+if (releaseChecks) {
+    layout.buildDirectory.set(file('build/release-checks/classes-build'))
+    sourceSets.main.java.srcDir('src/releaseTest/java')
+    tasks.named('jar').configure { exclude '**/*Probe*.class' }
 }
 
 base {
@@ -109,6 +116,7 @@ minecraft {
                 args '--width', '1280', '--height', '720', '--username', 'Tester'
                 property 'buildcapture.clientProbe', 'true'
             }
+            if (releaseChecks) workingDirectory project.file('build/release-checks/export-client')
         }
 
         server {
@@ -117,6 +125,7 @@ minecraft {
                 workingDirectory checkDir
                 property 'buildcapture.probe', 'true'
             }
+            if (releaseChecks) workingDirectory project.file('build/release-checks/export-server')
         }
 
         data {
@@ -125,6 +134,29 @@ minecraft {
 
             // Specify the modid for data generation, where to output the resulting resource, and where to look for existing resources.
             args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+        }
+    }
+}
+
+if (releaseChecks) {
+    // Export the real Forge launch configuration once, then a test driver can
+    // run one dedicated server and independent clients without three Gradle JVMs.
+    tasks.register('releaseLaunches') {
+        dependsOn 'runClient', 'runServer'
+        doLast {
+            ['runClient', 'runServer'].each { name ->
+                if (!file("build/release-checks/${name}.json").isFile()) throw new GradleException("Missing ${name} launch")
+            }
+        }
+    }
+    ['runClient', 'runServer'].each { name ->
+        tasks.matching { it.name == name }.configureEach {
+            systemProperty 'buildcapture.exportLaunch', file("build/release-checks/${name}.json").absolutePath
+        }
+    }
+    gradle.taskGraph.whenReady { graph ->
+        tasks.matching { it.name in ['runClient', 'runServer'] }.each { task ->
+            if (graph.hasTask(task)) task.mainClass.set('com.tunwell.buildcapture.LaunchExportProbe')
         }
     }
 }
